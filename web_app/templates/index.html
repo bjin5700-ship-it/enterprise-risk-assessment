@@ -192,12 +192,12 @@ async function loadDashboard() {
   let result = ERM.getAssessment();
   if (!result) {
     // v2.9：演示优先——首访自动加载完整制造业演示档案（全字段+损失量化），展示系统真实效果
-    noticeText.innerHTML = '演示模式：正在加载 <strong>制造业完整演示评估</strong>…';
+    noticeText.innerHTML = '演示模式：正在加载 <strong>全字段填充演示评估</strong>…';
     try {
-      result = await ERM.loadDemoArchive("demo-mfg");
+      result = await ERM.loadDemoArchive("demo-full");
       if (!result) throw new Error("演示档案不可用");
       ERM.setAssessment(result);
-      noticeText.innerHTML = '演示模式：制造业完整演示评估（DEMO 档案）· <a href="{{ erm_base }}/data-entry">录入真实数据</a> 后自动切换';
+      noticeText.innerHTML = '演示模式：全字段填充演示评估（DEMO 档案）· <a href="{{ erm_base }}/data-entry">录入真实数据</a> 后自动切换';
     } catch (e) {
       try {
         const tpl = await ERM.fetchTemplate();

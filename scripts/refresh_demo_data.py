@@ -22,7 +22,7 @@ DATA_DIR = ROOT / "web_app" / "data"
 HISTORY_FILE = DATA_DIR / "history.json"
 LATEST_FILE = DATA_DIR / "latest_assessment.json"
 
-DEMO_IDS = ("demo-mfg", "demo-chem")
+DEMO_IDS = ("demo-mfg", "demo-chem", "demo-full")
 
 
 def refresh() -> dict:

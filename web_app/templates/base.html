@@ -70,6 +70,31 @@
   </div>
 
   <script>window.ERM_BASE = "{{ erm_base }}";</script>
+  <script>
+  // v2.9 页面切换加速：悬停/触摸导航 65ms 后预取目标页（跨域高延迟下体感秒开）
+  (function () {
+    let timer = null;
+    const prefetch = function (link) {
+      if (link.dataset.prefetched) return;
+      link.dataset.prefetched = "1";
+      const l = document.createElement("link");
+      l.rel = "prefetch";
+      l.href = link.href;
+      document.head.appendChild(l);
+    };
+    document.addEventListener("mouseover", function (e) {
+      const a = e.target.closest && e.target.closest("a[href^='/'], a[href*='/erm/']");
+      if (!a || a.dataset.noPrefetch) return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(function () { prefetch(a); }, 65);
+    }, { passive: true });
+    document.addEventListener("mouseout", function () { if (timer) clearTimeout(timer); }, { passive: true });
+    document.addEventListener("touchstart", function (e) {
+      const a = e.target.closest && e.target.closest("a[href^='/'], a[href*='/erm/']");
+      if (a) prefetch(a);
+    }, { passive: true });
+  })();
+  </script>
   <script src="{{ url_for('static', filename='js/common.js') }}?v=erm-ws-20261213"></script>
   {% block scripts %}{% endblock %}
   <script>

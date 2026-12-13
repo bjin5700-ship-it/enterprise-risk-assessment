@@ -310,6 +310,19 @@ async function init() {
     updateAutosaveHint(draft.savedAt);
   }
 
+  // v2.9：?demo=<id> 全量回填（展示模式）——无草稿时用演示档案填满表单
+  const demoFill = new URLSearchParams(location.search).get("demo");
+  if (demoFill && !ERM.getDraft()) {
+    try {
+      const a = await ERM.loadDemoArchive(demoFill);
+      const raw = a && (a.all_raw_data || (a.assessment || {}).all_raw_data);
+      if (raw) {
+        sheetNames.forEach(sn => { formData[sn] = Object.assign({}, formData[sn] || {}, raw[sn] || {}); });
+        document.getElementById("btnLoadDraft").style.display = "inline-flex";
+      }
+    } catch (e) { /* 演示档案缺失时保持空白 */ }
+  }
+
   renderTabs();
   renderForm(sheetNames[0]);
   updateProgress();

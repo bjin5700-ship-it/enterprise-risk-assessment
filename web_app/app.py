@@ -165,12 +165,23 @@ def _find_template_xlsx() -> Optional[str]:
     return os.path.join(DATA_DIR, xlsx_files[0])
 
 
+_TPL_CACHE = {"mtime": None, "data": None}
+
+
 def get_template_fields() -> Dict[str, Dict]:
+    # v2.9 性能：模板 xlsx 每次请求重解析（openpyxl 数百毫秒）→ 按 mtime 缓存
     import openpyxl
 
     fp = _find_template_xlsx()
     if not fp:
         return {}
+
+    try:
+        mtime = os.path.getmtime(fp)
+    except OSError:
+        mtime = None
+    if _TPL_CACHE["data"] is not None and _TPL_CACHE["mtime"] == mtime:
+        return _TPL_CACHE["data"]
 
     wb = openpyxl.load_workbook(fp, data_only=True)
     template = {}
@@ -198,7 +209,11 @@ def get_template_fields() -> Dict[str, Dict]:
             template[sheet_name] = {"fields": fields, "scoring": sheet_name in SCORING_SHEETS}
     wb.close()
     from risk_matrix import inject_matrix_fields
-    return inject_matrix_fields(template)
+
+    template = inject_matrix_fields(template)
+    _TPL_CACHE["mtime"] = mtime
+    _TPL_CACHE["data"] = template
+    return template
 
 
 def normalize_form_data(raw: Dict[str, Dict[str, Any]], template: Dict[str, Dict]) -> Dict[str, Dict[str, Any]]:
