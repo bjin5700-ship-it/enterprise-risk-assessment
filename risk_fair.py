@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
-"""FAIR-lite 损失量化（v2.8）——把风险从「评分」升级到「金额」。
+"""FAIR-lite 损失量化（v2.8→v2.10）——把风险从「评分」升级到「金额」。
 
 方法论（对标 OpenFAIR 的简化实现，诚实边界见 caveats）：
 - 频率 LEF：维度评分带 → 年发生次数先验（泊松 λ）
-- 强度 magnitude：维度金额锚点 × 企业规模因子（三角分布 min/mode/max）
-- 年度损失总额 ALE = Σ_风险 Poisson(λ) × Triangular(severity) 蒙特卡洛
+- 强度 magnitude：对数正态分布（v2.10 升级：众数锚点 + P95 锚点解析定参，
+  重尾特性符合损失金额的实证形态，替代原三角分布的硬截断）
+- 年度损失总额 ALE = Σ_风险 Poisson(λ) × LogNormal(severity) 蒙特卡洛
 - 输出 P50/P90（万元）+ 风险贡献排序 + 全部假设明示
 
 诚实边界：λ 与锚点为行业先验与规模缩放，非企业实测频率；输出为
@@ -12,12 +13,13 @@
 """
 from __future__ import annotations
 
+import math
 from typing import Any, Dict, List, Optional
 
 import numpy as np
 
 MODEL_ID = "fair-lite-v1"
-MODEL_VERSION = "2026.12.08"
+MODEL_VERSION = "2026.12.14"
 
 # 维度 → 年频率先验（次/年）与金额锚点（万元，mode；min=×0.4，max=×2.6）
 # 锚点来源：行业公开损失案例量级整理（中型企业口径），属先验而非实测。
@@ -56,6 +58,21 @@ def _score_lef_multiplier(score: float) -> float:
     if score >= 2.0:
         return 1.0
     return 0.5
+
+
+_Z95 = 1.6449  # P95 标准正态分位
+
+
+def _lognormal_params(mode: float, high: float) -> tuple:
+    """众数锚点 mode 与 P95 锚点 high → 对数正态 (μ, σ)。
+
+    解方程组：mode = exp(μ-σ²)、P95 = exp(μ+z·σ)
+    → σ² + z·σ - ln(high/mode) = 0 → σ = (-z + √(z²+4·ln r)) / 2
+    """
+    r = max(high / max(mode, 1e-9), 1.05)
+    sigma = (-_Z95 + math.sqrt(_Z95 * _Z95 + 4.0 * math.log(r))) / 2.0
+    mu = math.log(max(mode, 1e-9)) + sigma * sigma
+    return mu, sigma
 
 
 def _size_factor(form_data: Dict[str, Any]) -> tuple:
@@ -111,10 +128,11 @@ def run_loss_quantification(
             continue
         lef = anchor["lef"] * _score_lef_multiplier(float(d.score))
         mode = anchor["mode_wan"] * factor
-        sev_min, sev_max = mode * 0.4, mode * 2.6
-        # 年损失 = 事件次数(泊松) × 单次强度(三角)；用混合近似：泊松均值λ展开为加权抽样
+        sev_high = mode * 2.6  # P95 锚点（与原 max 锚同量级，尾部更合理）
+        mu, sigma = _lognormal_params(mode, sev_high)
+        # 年损失 = 事件次数(泊松) × 单次强度(对数正态)
         n_events = rng.poisson(lef, size=iterations)
-        severities = rng.triangular(sev_min, mode, sev_max, size=iterations)
+        severities = rng.lognormal(mu, sigma, size=iterations)
         # 每条模拟年损失：用泊松均值近似（避免逐事件循环，n_events 均值收敛等价）
         annual = n_events * severities
         total += annual
@@ -122,13 +140,17 @@ def run_loss_quantification(
         p90 = float(np.percentile(annual, 90))
         if p90 <= 0:
             continue
+        p10_sev = float(math.exp(mu - 1.2816 * sigma))
+        p95_sev = float(math.exp(mu + _Z95 * sigma))
         per_risk.append({
             "dimension": d.name,
             "driver": anchor["driver"],
             "score": round(float(d.score), 2),
             "lef_per_year": round(lef, 3),
+            "severity_model": "lognormal",
             "severity_mode_wan": round(mode, 1),
-            "severity_range_wan": [round(sev_min, 1), round(sev_max, 1)],
+            "severity_p10_wan": round(p10_sev, 1),
+            "severity_p95_wan": round(p95_sev, 1),
             "ale_p50_wan": round(p50, 1),
             "ale_p90_wan": round(p90, 1),
         })
@@ -143,8 +165,8 @@ def run_loss_quantification(
     assumptions = [
         f"规模因子 ×{factor:.2f}（{factor_basis}）",
         "频率为先验 × 评分带乘数（非企业实测事故率）",
-        "强度为三角分布（min=×0.4 / mode / max=×2.6），锚点取中型企业行业案例量级",
-        "年损失 = 泊松(λ) × 三角强度，蒙特卡洛 10,000 次，固定种子可复现",
+        "强度为对数正态（众数 = 行业锚点 × 规模因子，P95 = 众数 ×2.6），重尾符合损失实证形态",
+        "年损失 = 泊松(λ) × 对数正态强度，蒙特卡洛 10,000 次，固定种子可复现",
     ]
     caveats = [
         "输出为决策级区间参考（万元），非精算结果；不替代保险定价与会计减值测试。",

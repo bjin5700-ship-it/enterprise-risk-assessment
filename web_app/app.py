@@ -876,6 +876,100 @@ def api_loss_quantification_record(record_id):
     return jsonify({"ok": True, "package": out, "source": "computed"})
 
 
+@app.route("/api/analysis/evidence-posterior", methods=["POST"])
+def api_evidence_posterior():
+    """证据似然比 → 真贝叶斯后验参考分（法律与合规维度）。
+
+    【铁律】输出 does_not_score=true：不写历史、不改引擎分；
+    须人工确认后写入表单重新评估。counts 直传（零配额消耗）；
+    传 uscc/company 时会实时调外部数据源（消耗天眼查配额）。
+    """
+    try:
+        data = request.get_json(silent=True) or {}
+        from evidence_likelihood import compute_evidence_posterior, summarize_external_evidence
+
+        counts = data.get("counts")
+        uscc = str(data.get("uscc") or "").strip()
+        company = str(data.get("company") or "").strip()
+        evidence = data.get("evidence")
+        prior_score = data.get("prior_score")
+        industry = str(data.get("industry") or "")
+        window_years = data.get("window_years") or 1.0
+
+        evidence_source = "counts"
+        if not counts and evidence is None and (uscc or company):
+            from data_external_risk import lookup_external_risk
+            ext = lookup_external_risk(uscc=uscc, company_name=company)
+            evidence = ext.get("evidence") or []
+            evidence_source = ext.get("provider") or "external"
+            if ext.get("errors"):
+                return jsonify({"ok": False, "error": "；".join(ext["errors"])[:200],
+                                "does_not_score": True}), 502
+
+        if evidence is not None:
+            if prior_score is None:
+                form = data.get("form_data") or {}
+                if form:
+                    result = run_assessment_from_form(form)
+                    prior_score = next((float(d.score) for d in result.dimensions.values()
+                                        if d.name == "法律与合规风险"), None)
+            if prior_score is None:
+                prior_score = 2.5  # 无表单/无该维度时取中性先验（明示在 assumptions）
+            out = summarize_external_evidence(evidence, float(prior_score), industry,
+                                              float(window_years))
+        elif counts is not None:
+            if prior_score is None:
+                return jsonify({"ok": False, "error": "counts 模式需提供 prior_score 或 evidence"}), 400
+            out = compute_evidence_posterior(counts, float(prior_score), industry, float(window_years))
+        else:
+            return jsonify({"ok": False, "error": "需提供 counts / evidence / uscc / company 之一"}), 400
+
+        out["evidence_source"] = evidence_source
+        return jsonify({"ok": True, "package": out})
+    except Exception as exc:
+        return jsonify({"ok": False, "error": str(exc)[:200], "does_not_score": True}), 400
+
+
+@app.route("/api/backtest/outcomes", methods=["GET", "POST"])
+def api_backtest_outcomes():
+    """真实风险结果登记（admin）：occurred=true/false 均登记，未登记≠未出事。"""
+    from erm_auth import current_user
+
+    user = current_user()
+    if not user or not user.can_admin():
+        return jsonify({"error": "需要管理员", "code": "ERR-ERM-AUTH"}), 403
+    from erm_store import data_dir
+    from erm_backtest import list_outcomes, record_outcome
+
+    if request.method == "POST":
+        try:
+            data = request.get_json(silent=True) or {}
+            entry = record_outcome(data_dir(), data, actor=getattr(user, "username", "") or "admin")
+            return jsonify({"ok": True, "outcome": entry})
+        except ValueError as exc:
+            return jsonify({"ok": False, "error": str(exc)[:200]}), 400
+    return jsonify({"ok": True, "outcomes": list_outcomes(data_dir())})
+
+
+@app.route("/api/backtest/metrics", methods=["GET"])
+def api_backtest_metrics():
+    """判别力（AUC）+ 校准（Brier/ECE/校准表）：模型第一次接受事后检验。"""
+    from erm_auth import current_user
+
+    user = current_user()
+    if not user or not user.can_admin():
+        return jsonify({"error": "需要管理员", "code": "ERR-ERM-AUTH"}), 403
+    from erm_store import data_dir, load_history
+    from erm_backtest import compute_backtest_metrics, list_outcomes
+
+    horizon = request.args.get("horizon_days", type=int) or 365
+    metrics = compute_backtest_metrics(
+        load_history(), list_outcomes(data_dir()),
+        horizon_days=horizon, data_root=data_dir(),
+    )
+    return jsonify(metrics)
+
+
 @app.route("/api/scenarios", methods=["GET"])
 def api_scenarios_list():
     from scenario_library import list_scenarios

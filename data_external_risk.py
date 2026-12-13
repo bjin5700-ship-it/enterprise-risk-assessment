@@ -71,7 +71,8 @@ def lookup_external_risk(uscc: str = "", company_name: str = "") -> dict:
             if status["provider"] == "demo_fixture":
                 records = demo_feed_records(code, name)
             elif status["provider"] == "tianyancha":
-                records = _fetch_tianyancha(code or name)
+                # 诉讼/失信类接口按企业名匹配率最高，USCC 仅在缺名称时兜底
+                records = _fetch_tianyancha(name or code)
             elif status["provider"] == "qichacha":
                 records = _fetch_qichacha(code or name)
             elif status["provider"] == "http":
@@ -287,6 +288,13 @@ def _fetch_tianyancha(keyword: str) -> List[dict]:
                 payload = json.loads(resp.read().decode("utf-8", errors="replace") or "{}")
         except urllib.error.HTTPError as exc:
             raise RuntimeError(f"天眼查 HTTP {exc.code}") from exc
+        # 天眼查业务层错误以 HTTP 200 + error_code 返回（如 300007 剩余次数不足、
+        # 300005 无权限）——必须显式暴露，绝不能静默吞成空列表。
+        if isinstance(payload, dict) and payload.get("error_code") not in (None, 0):
+            raise RuntimeError(
+                f"天眼查接口错误 error_code={payload.get('error_code')}: "
+                f"{payload.get('reason') or '未知原因'}（{cat}）"
+            )
         records.extend(_normalize_payload(payload, source="tianyancha", force_category=cat))
     return records
 
@@ -326,6 +334,11 @@ def _normalize_payload(payload: Any, source: str, force_category: str = "") -> L
         )
         if isinstance(payload.get("data"), list):
             items = payload["data"]
+        # result 为嵌套结构时下钻一层（如 {"result": {"result": [...]}}），
+        # 否则 dict 会漏到切片处 KeyError
+        if isinstance(items, dict):
+            items = (items.get("result") or items.get("items") or items.get("records")
+                     or items.get("list") or items.get("data") or [])
     else:
         return []
     out = []
