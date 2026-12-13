@@ -87,6 +87,17 @@ except Exception:
 
 @app.before_request
 def _protect_routes():
+    # v2.9 封面门禁：4 个 UI 页面须持有效口令 Cookie（/static、/health、API 不门禁）
+    if request.method in ("GET", "HEAD"):
+        from erm_gate import GATE_COOKIE, is_gated_page, verify_gate_token
+        from urllib.parse import quote as _q
+
+        path = request.path
+        # SCRIPT_NAME 已被 nginx 剥前缀，request.path 即应用内路径
+        if is_gated_page(path) and not verify_gate_token(request.cookies.get(GATE_COOKIE)):
+            from erm_auth import app_path
+
+            return redirect(app_path(f"/gate?next={_q(path, safe='')}"))
     from erm_auth import enforce_request
     return enforce_request()
 
@@ -775,6 +786,40 @@ def api_governance_audit_log():
         "model_registry": load_model_registry(),
         "entries": list_governance_audit(limit),
     })
+
+
+# ────────── v2.9 封面门禁（华尔街机构封面） ──────────
+
+@app.route("/gate", methods=["GET"])
+def erm_gate_page():
+    from erm_gate import GATE_COOKIE, verify_gate_token
+    from erm_auth import app_path
+
+    if verify_gate_token(request.cookies.get(GATE_COOKIE)):
+        return redirect(app_path(_safe_next(request.args.get("next") or "/")))
+    html = render_template("gate.html",
+                           next=_safe_next(request.args.get("next") or "/"),
+                           error=bool(request.args.get("error")))
+    resp = app.response_class(html, mimetype="text/html")
+    resp.headers["Cache-Control"] = "no-store, must-revalidate"
+    return resp
+
+
+@app.route("/gate", methods=["POST"])
+def erm_gate_submit():
+    import hmac as _hmac
+    from erm_auth import app_path
+    from erm_gate import GATE_COOKIE, GATE_TTL_SECONDS, check_password, make_gate_token
+
+    nxt = _safe_next(request.form.get("next") or "/")
+    if check_password(request.form.get("password") or ""):
+        resp = redirect(app_path(nxt), code=303)
+        resp.set_cookie(GATE_COOKIE, make_gate_token(), max_age=GATE_TTL_SECONDS,
+                        httponly=True, samesite="lax", path="/")
+        return resp
+    from urllib.parse import quote as _q
+
+    return redirect(app_path(f"/gate?next={_q(nxt, safe='')}&error=1"), code=303)
 
 
 # ────────── v2.8 世界级对齐：损失量化 · 场景库 · 集团传导 · 财报接入 · 模型验证 · EN 报告 · KRI 直推 ──────────

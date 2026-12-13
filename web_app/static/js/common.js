@@ -8,6 +8,14 @@
     return base + path;
   };
   const _fetch = window.fetch.bind(window);
+  // v2.9 性能：图表动画 300ms（默认 800-1000ms 拖慢感知与低端设备）
+  window.addEventListener("DOMContentLoaded", () => {
+    try {
+      if (window.Chart && window.Chart.defaults && window.Chart.defaults.animation) {
+        window.Chart.defaults.animation.duration = 300;
+      }
+    } catch (e) { /* Chart 未加载时跳过 */ }
+  });
   window.fetch = function (input, init) {
     if (typeof input === "string" && input.charAt(0) === "/" && !input.startsWith("//")) {
       input = window.ermUrl(input);

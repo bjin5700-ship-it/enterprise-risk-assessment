@@ -34,3 +34,4 @@ web_app/uploads/
 artifacts/
 erm_artifacts/
 *.corrupt.*
+web_app/data/.gate_secret

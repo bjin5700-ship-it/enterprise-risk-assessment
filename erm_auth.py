@@ -47,6 +47,7 @@ SENSITIVE_RULES = (
 PUBLIC_GET_EXACT = frozenset({
     "/", "/report", "/login",
     "/ping", "/health", "/api/health",
+    "/gate",
     "/api/platform/capabilities",
     "/api/engines", "/api/auth/me", "/api/validate/uscc",
     "/api/notifications",
@@ -59,7 +60,7 @@ PUBLIC_GET_PREFIXES = (
     "/static/",
     "/api/history",
 )
-PUBLIC_POST_PREFIXES = ("/api/auth/login", "/api/auth/logout", "/api/auth/session")
+PUBLIC_POST_PREFIXES = ("/gate", "/api/auth/login", "/api/auth/logout", "/api/auth/session")
 ADMIN_PREFIXES = (
     "/api/integrations/oauth",
     "/api/integrations/schedule",
@@ -464,7 +465,7 @@ def enforce_request():
     if _is_public(method, path):
         if method in ("POST", "PUT", "PATCH", "DELETE") and path.startswith("/api/history"):
             pass  # POST/DELETE history 不是 public
-        elif method == "GET" or path.startswith("/api/auth/") or path in ("/", "/report", "/login"):
+        elif method == "GET" or path.startswith("/api/auth/") or path in ("/", "/gate", "/report", "/login"):
             return None
 
     # 写 history / 评估等

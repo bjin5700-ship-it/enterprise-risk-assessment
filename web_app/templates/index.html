@@ -191,22 +191,31 @@ async function loadDashboard() {
   const noticeText = document.getElementById("noticeText");
   let result = ERM.getAssessment();
   if (!result) {
-    noticeText.innerHTML = '暂无数据，加载 <strong>示例评估</strong>。请 <a href="{{ erm_base }}/data-entry">录入真实数据</a> 或从侧边栏加载档案。';
+    // v2.9：演示优先——首访自动加载完整制造业演示档案（全字段+损失量化），展示系统真实效果
+    noticeText.innerHTML = '演示模式：正在加载 <strong>制造业完整演示评估</strong>…';
     try {
-      const tpl = await ERM.fetchTemplate();
-      const formData = {};
-      Object.entries(tpl).forEach(([s, info]) => { formData[s] = {}; info.fields.forEach(f => formData[s][f.name] = ""); });
-      if (formData["企业基本信息"]) {
-        formData["企业基本信息"]["企业名称"] = "示例科技有限公司";
-        formData["企业基本信息"]["所属行业"] = "信息技术";
-        formData["企业基本信息"]["企业规模"] = "中型企业";
-      }
-      result = await ERM.postAssess(formData);
+      result = await ERM.loadDemoArchive("demo-mfg");
+      if (!result) throw new Error("演示档案不可用");
       ERM.setAssessment(result);
+      noticeText.innerHTML = '演示模式：制造业完整演示评估（DEMO 档案）· <a href="{{ erm_base }}/data-entry">录入真实数据</a> 后自动切换';
     } catch (e) {
-      document.getElementById("noticeBar").className = "notice notice-warning";
-      noticeText.textContent = "加载失败：" + e.message;
-      return;
+      try {
+        const tpl = await ERM.fetchTemplate();
+        const formData = {};
+        Object.entries(tpl).forEach(([s, info]) => { formData[s] = {}; info.fields.forEach(f => formData[s][f.name] = ""); });
+        if (formData["企业基本信息"]) {
+          formData["企业基本信息"]["企业名称"] = "示例科技有限公司";
+          formData["企业基本信息"]["所属行业"] = "信息技术";
+          formData["企业基本信息"]["企业规模"] = "中型企业";
+        }
+        result = await ERM.postAssess(formData);
+        ERM.setAssessment(result);
+        noticeText.innerHTML = '暂无演示数据，已加载空白示例评估。';
+      } catch (e2) {
+        document.getElementById("noticeBar").className = "notice notice-warning";
+        noticeText.textContent = "加载失败：" + e2.message;
+        return;
+      }
     }
   } else {
     document.getElementById("noticeBar").className = "notice notice-success";
@@ -215,13 +224,11 @@ async function loadDashboard() {
   const cached = JSON.parse(localStorage.getItem(ERM.HISTORY_CACHE_KEY) || "[]");
   const sameCo = cached.filter(r => r.company_name === result.company_name);
   if (sameCo.length > 1) ERM.renderComparison(document.getElementById("compareCard"), result, sameCo[1]);
-  try {
-    const tlResp = await fetch(`/api/history/timeline?company_name=${encodeURIComponent(result.company_name)}`);
-    if (tlResp.ok) {
-      const tl = await tlResp.json();
-      ERM.renderRiskChangeMatrix(document.getElementById("riskChangeMatrix"), document.getElementById("riskChangeSection"), tl);
-    }
-  } catch (_) { /* ignore */ }
+  // v2.9 性能：时间线不阻塞首屏（后台渲染）
+  fetch(`/api/history/timeline?company_name=${encodeURIComponent(result.company_name)}`)
+    .then(r => r.ok ? r.json() : null)
+    .then(tl => { if (tl) ERM.renderRiskChangeMatrix(document.getElementById("riskChangeMatrix"), document.getElementById("riskChangeSection"), tl); })
+    .catch(() => {});
   ERM.renderExecutiveSummaryEn(document.getElementById("executiveEnBody"), document.getElementById("executiveEnPanel"), result.executive_summary_en);
   if (result.assessment_diff?.has_prior) {
     ERM.renderAssessmentDiff(document.getElementById("riskDiffDetail"), result.assessment_diff);

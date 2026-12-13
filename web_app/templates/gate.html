@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>CIRI · Sentinel · 机构访问封面</title>
+<style>
+  :root { --ink:#0B1F3A; --gold:#C4A35A; --gold-deep:#8A744A; --line:#E3E8EF; --muted:#5B6B80; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:-apple-system,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;
+         background:linear-gradient(180deg,#FBFAF7 0%,#ffffff 46%); color:#374151; }
+  .wrap { min-height:100vh; display:flex; flex-direction:column; }
+  .mast { display:flex; justify-content:space-between; align-items:baseline; padding:34px 56px 0; }
+  .brand { font-family:Georgia,"Times New Roman","STZhongsong","Songti SC","SimSun",serif;
+           font-size:21px; letter-spacing:.12em; color:var(--ink); font-weight:600; }
+  .brand em { font-style:normal; color:var(--gold); }
+  .conf { font-size:11px; letter-spacing:.34em; color:#8a744a; border:1px solid #D9CBA8;
+          padding:5px 12px; border-radius:2px; white-space:nowrap; }
+  .rule { height:3px; margin:18px 56px 0;
+          background:linear-gradient(90deg,var(--gold) 0%,var(--gold) 38%,transparent 38.01%); }
+  main { flex:1; display:flex; align-items:center; justify-content:center; padding:44px 24px 64px; }
+  .card { width:min(470px,92vw); background:#fff; border:1px solid var(--line);
+          border-top:3px solid var(--ink); box-shadow:0 18px 44px rgba(11,31,58,.08);
+          padding:44px 48px 40px; }
+  .card h1 { font-family:Georgia,"Times New Roman","STZhongsong","Songti SC","SimSun",serif;
+             font-size:26px; color:var(--ink); margin:0 0 6px; letter-spacing:.04em; }
+  .sub { font-size:12px; color:var(--muted); letter-spacing:.18em; margin-bottom:26px; }
+  .quote { border-left:2px solid var(--gold); padding:2px 0 2px 14px; margin:0 0 30px;
+           font-family:Georgia,"Times New Roman","STZhongsong","Songti SC","SimSun",serif;
+           font-size:14px; line-height:1.9; color:#43536B; }
+  .quote span { display:block; font-family:inherit; font-size:11px; color:var(--muted);
+                letter-spacing:.14em; margin-top:6px; }
+  label { display:block; font-size:11px; letter-spacing:.22em; color:#5B6B80; margin-bottom:8px; }
+  input[type=password] { width:100%; font-size:16px; letter-spacing:.4em; padding:12px 14px;
+          border:1px solid #C9D3DE; border-radius:2px; background:#FBFAF7; color:var(--ink); outline:none; }
+  input[type=password]:focus { border-color:var(--gold); background:#fff; }
+  button { margin-top:22px; width:100%; padding:13px; background:var(--ink); color:#F5EFE2;
+           border:0; border-radius:2px; font-size:13px; letter-spacing:.34em; cursor:pointer;
+           transition:background .18s ease; }
+  button:hover { background:var(--gold); }
+  .err { margin-top:14px; font-size:12px; color:#A63A2E; letter-spacing:.06em; text-align:center; }
+  footer { padding:0 56px 40px; display:flex; justify-content:space-between; gap:18px; flex-wrap:wrap;
+           font-size:11px; color:#98A4B3; letter-spacing:.05em; line-height:1.8; }
+  footer b { color:#5B6B80; font-weight:600; }
+  @media print { button, input { display:none; } }
+  @media (max-width:640px) { .mast{padding:26px 24px 0} .rule{margin:14px 24px 0} footer{padding:0 24px 30px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="mast">
+    <div class="brand">CIRI <em>·</em> SENTINEL</div>
+    <div class="conf">CONFIDENTIAL</div>
+  </header>
+  <div class="rule"></div>
+
+  <main>
+    <section class="card">
+      <h1>机构客户专属访问</h1>
+      <div class="sub">INSTITUTIONAL ACCESS · 企业风险动态评估系统</div>
+      <blockquote class="quote">
+        「无法计量，即无法管理。<br>本系统以 ISO 31000 之尺，量度企业风险之实。」
+        <span>IF YOU CANNOT MEASURE IT, YOU CANNOT MANAGE IT — ENTER BY INVITATION</span>
+      </blockquote>
+      <form method="post" action="{{ erm_base }}/gate" autocomplete="off">
+        <input type="hidden" name="next" value="{{ next }}">
+        <label for="password">访问口令 · ACCESS PASSCODE</label>
+        <input id="password" name="password" type="password" inputmode="numeric"
+               placeholder="········" maxlength="64" required autofocus>
+        <button type="submit">进 入 研 究 院</button>
+        {% if error %}<div class="err">口令未通过校验 · 请重新输入</div>{% endif %}
+      </form>
+    </section>
+  </main>
+
+  <footer>
+    <div><b>保密声明</b>　本页面及系统内全部评估含商业敏感信息，仅限授权机构客户使用；访问将被记录。</div>
+    <div>© 2026 CIRI Risk Management Research Institute · ISO 31000 / COSO ERM / TCFD</div>
+  </footer>
+</div>
+</body>
+</html>
