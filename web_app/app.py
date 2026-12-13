@@ -890,6 +890,8 @@ def api_financials_import():
 
 @app.route("/api/model/validation", methods=["GET"])
 def api_model_validation():
+    from erm_auth import current_user
+
     user = current_user()
     if not user or not user.can_admin():
         return jsonify({"error": "需要管理员", "code": "ERR-ERM-AUTH"}), 403
