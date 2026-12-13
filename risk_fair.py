@@ -136,6 +136,7 @@ def run_loss_quantification(
     per_risk.sort(key=lambda x: x["ale_p90_wan"], reverse=True)
     total_p50 = float(np.percentile(total, 50))
     total_p90 = float(np.percentile(total, 90))
+    total_mean = float(total.mean())  # 期望年损失（低频风险 P90 可能为 0，均值更稳健）
     top_contrib = per_risk[0]["dimension"] if per_risk else ""
     contrib_share = round(per_risk[0]["ale_p90_wan"] / max(1e-9, total_p90) * 100, 1) if per_risk else 0
 
@@ -163,6 +164,7 @@ def run_loss_quantification(
         "gate_blocked": gate_blocked,
         "total_ale_p50_wan": round(total_p50, 1),
         "total_ale_p90_wan": round(total_p90, 1),
+        "total_expected_wan": round(total_mean, 1),
         "top_contributor": top_contrib,
         "top_contributor_share_pct": contrib_share,
         "risks": per_risk,

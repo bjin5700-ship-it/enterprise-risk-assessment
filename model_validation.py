@@ -104,18 +104,18 @@ def _sensitivity(weights: List[Dict[str, Any]], perturb: float = 0.2) -> Dict[st
     total = base_w.sum() or 1.0
     base_overall = (profile_scores * base_w).sum() / total
 
+    base_overall = float(base_overall)
     deltas = []
     for i, w in enumerate(weights):
         for direction in (+1, -1):
             pw = base_w.copy()
-            pw[i] = base_w[i] * (1 + direction * perturb)
-            overall = (profile_scores * pw).sum() / pw.sum()
+            pw[i] = float(base_w[i]) * (1 + direction * perturb)
+            overall = float((profile_scores * pw).sum() / pw.sum())
             deltas.append({
                 "dimension": w["dimension"],
                 "direction": "up" if direction > 0 else "down",
                 "overall_shift": round(float(overall - base_overall), 4),
             })
-    max_up = max((d for d in deltas if d["dimension"] == deltas[0]["dimension"]), key=lambda x: abs(x["overall_shift"]), default=None)
     ranked = {}
     for d in deltas:
         ranked[d["dimension"]] = max(abs(d["overall_shift"]), ranked.get(d["dimension"], 0))
@@ -124,7 +124,7 @@ def _sensitivity(weights: List[Dict[str, Any]], perturb: float = 0.2) -> Dict[st
         "perturbation": f"权重 ±{int(perturb*100)}%",
         "representative_input": "全部维度 2.0（中等）",
         "base_overall": round(float(base_overall), 3),
-        "max_overall_shift_by_dim": {k: round(v, 4) for k, v in top},
+        "max_overall_shift_by_dim": {k: round(float(v), 4) for k, v in top},
         "conclusion": "单一维度权重扰动对综合评分影响 ≤{} 分量级，排序稳健".format(
             f"{max(ranked.values()):.3f}" if ranked else "0"),
     }
