@@ -1,130 +1,152 @@
 /**
- * CIRI neutral chrome — UI 不用品牌绿；图表语义色见 common.js LEVEL_COLORS / Chart.js
+ * CIRI 华尔街主题层 · v2.7（最后加载，覆盖全站 chrome）
+ * 象牙白底 · 衬线标题 · 藏青主色 · 金色发丝线 · 表格数字对齐 · 打印友好
  */
 :root {
-  --erm-accent: #111827;
-  --erm-accent-soft: rgba(17, 24, 39, 0.06);
-  --erm-accent-light: rgba(17, 24, 39, 0.14);
-  --erm-gradient: linear-gradient(135deg, #374151 0%, #111827 100%);
-  --erm-focus-ring: 0 0 0 3px rgba(17, 24, 39, 0.12);
+  --erm-accent: #0B1F3A;
+  --erm-accent-soft: rgba(11, 31, 58, 0.05);
+  --erm-accent-light: rgba(11, 31, 58, 0.14);
+  --erm-gradient: linear-gradient(135deg, #16304F 0%, #0B1F3A 100%);
+  --erm-focus-ring: 0 0 0 3px rgba(196, 163, 90, 0.22);
 }
 
-.btn-primary:hover,
-.empty-state .btn:hover {
-  background: #1f2937 !important;
+body {
+  font-family: var(--erm-font-sans);
+  background:
+    linear-gradient(180deg, #FBFAF7 0%, #ffffff 420px);
+  color: var(--erm-text);
 }
 
+h1, h2, h3, .page-title, .section-header h3, .card h3 {
+  font-family: var(--erm-font-serif);
+  color: var(--erm-ink);
+  letter-spacing: 0.02em;
+}
+
+/* ---------- 侧栏：藏青机构条 ---------- */
+.sidebar {
+  background: linear-gradient(180deg, #122A47 0%, #0B1F3A 100%) !important;
+}
+.sidebar .logo { border-bottom: none; position: relative; padding-bottom: 22px; }
+.sidebar .logo::after {
+  content: "";
+  position: absolute; left: 20px; right: 20px; bottom: 0;
+  height: 1px;
+  background: linear-gradient(90deg, var(--erm-gold) 0%, rgba(196,163,90,0.15) 100%);
+}
+.sidebar .logo h1 {
+  font-family: var(--erm-font-serif);
+  font-size: 16px; font-weight: 600; letter-spacing: 0.08em; color: #F5EFE2;
+}
+.sidebar .logo .logo-byline {
+  font-size: 10px; letter-spacing: 0.32em; text-transform: uppercase;
+  color: var(--erm-gold); margin-top: 6px; opacity: 1;
+}
+.sidebar nav a { color: rgba(245, 239, 226, 0.72); border-left: 2px solid transparent; }
+.sidebar nav a:hover { background: rgba(255,255,255,0.06); color: #F5EFE2; }
+.sidebar nav a.active {
+  background: rgba(196, 163, 90, 0.12);
+  border-left: 2px solid var(--erm-gold);
+  color: #F5EFE2;
+}
+.sidebar nav a.active i { color: var(--erm-gold); }
+.sidebar .history-panel label { color: rgba(245,239,226,0.55); font-size: 10.5px; letter-spacing: 0.18em; text-transform: uppercase; }
+.sidebar .btn-sidebar { border: 1px solid rgba(196,163,90,0.4); color: #E8DCC0; background: transparent; }
+.sidebar .btn-sidebar:hover { background: rgba(196,163,90,0.15); }
+
+/* ---------- 顶栏与页眉 ---------- */
+.topbar, .header {
+  background: rgba(251, 250, 247, 0.92);
+  border-bottom: 1px solid var(--erm-border);
+}
+.header-title, .topbar-title { font-family: var(--erm-font-serif); color: var(--erm-ink); letter-spacing: 0.04em; }
+
+/* 页首 intro：编辑部式 masthead */
+.page-intro { position: relative; padding: 2px 0 14px; border-bottom: 1px solid var(--erm-border); margin-bottom: 16px; }
+.page-intro::after {
+  content: "";
+  position: absolute; left: 0; bottom: -1px;
+  width: 38%; height: 2px;
+  background: linear-gradient(90deg, var(--erm-gold) 0%, rgba(196,163,90,0.2) 100%);
+}
+.page-title { font-size: 24px; font-weight: 700; letter-spacing: 0.04em; }
+.page-subtitle { color: var(--erm-text-muted); font-size: 12.5px; letter-spacing: 0.02em; }
+
+/* ---------- 卡片：白面 + 发丝边 + 藏青顶线（仅 hero 卡） ---------- */
+.card {
+  background: var(--erm-card);
+  border: 1px solid var(--erm-border);
+  border-radius: 2px;
+  box-shadow: 0 1px 2px rgba(11, 31, 58, 0.04);
+}
+.card h3 { font-size: 15.5px; padding-left: 0; position: relative; }
 .dashboard-hero {
-  background: var(--erm-card) !important;
-  color: var(--erm-text-bright) !important;
-  border: 1px solid var(--erm-border) !important;
-  box-shadow: var(--erm-shadow) !important;
+  border-top: 3px solid var(--erm-ink) !important;
+  position: relative;
 }
-
-.notice-info {
-  background: #f3f4f6 !important;
-  color: #374151 !important;
+.dashboard-hero::after {
+  content: "";
+  position: absolute; left: 0; right: 0; bottom: 0; height: 1px;
+  background: linear-gradient(90deg, var(--erm-gold) 0%, rgba(196,163,90,0.16) 55%, transparent 100%);
 }
+.hero-score, .kpi-value, [class*="hero"] b { font-variant-numeric: tabular-nums; }
 
-.notice-success {
-  background: #f9fafb !important;
-  color: #374151 !important;
+/* ---------- 表格：藏青表头 + 数字对齐 ---------- */
+table, .dim-table { border-collapse: collapse; }
+thead th, .dim-table thead th {
+  background: var(--erm-table-head);
+  color: #F5EFE2;
+  font-weight: 600;
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
 }
+td, th { font-variant-numeric: tabular-nums; }
+tbody tr:nth-child(even) { background: rgba(11, 31, 58, 0.018); }
 
-.btn-success {
-  background: #374151 !important;
-  border-color: #374151 !important;
+/* ---------- 按钮：藏青主 / 金描边次 ---------- */
+.btn-primary, .btn-primary:hover {
+  background: var(--erm-ink);
+  border-color: var(--erm-ink);
+  color: #F5EFE2;
 }
+.btn-primary:hover { background: #16304F; }
+.btn-outline { border-color: var(--erm-gold); color: var(--erm-gold-deep); }
+.btn-outline:hover { background: var(--erm-gold-wash); color: var(--erm-ink); }
+.btn-success { background: #22884B !important; border-color: #22884B !important; }
+.btn-success:hover { background: #1B6E3D !important; }
 
-.btn-success:hover {
-  background: #1f2937 !important;
+/* ---------- 徽章 ---------- */
+.badge { border-radius: 2px; letter-spacing: 0.06em; }
+
+/* ---------- 分区 ---------- */
+.section-header { border-bottom: 1px solid var(--erm-border); }
+.section-header h3 { font-size: 16px; }
+.section-toggle { color: var(--erm-gold-deep); }
+
+/* ---------- 表单 ---------- */
+input, select, textarea {
+  border: 1px solid #C9D3DE;
+  border-radius: 2px;
 }
-
-.sheet-tab.complete {
-  border-color: #9ca3af !important;
+input:focus, select:focus, textarea:focus {
+  border-color: var(--erm-gold);
+  box-shadow: var(--erm-focus-ring);
+  outline: none;
 }
+label { color: #5B6B80; }
 
-.sheet-tab .filled-dot {
-  background: #6b7280 !important;
-}
+/* ---------- 通知 ---------- */
+.notice-info { background: var(--erm-gold-wash) !important; color: #43536B !important; border: 1px solid rgba(196,163,90,0.3) !important; }
+.notice-success { background: #F2F7F3 !important; color: #22884B !important; border: 1px solid rgba(34,136,75,0.25) !important; }
 
-.kpi-table th {
-  background: var(--erm-table-head, #111827) !important;
-}
+/* ---------- 滚动条与选区 ---------- */
+::selection { background: rgba(196, 163, 90, 0.28); }
+::-webkit-scrollbar-thumb { background: rgba(11,31,58,0.25); border-radius: 3px; }
 
-.report-cover {
-  background: var(--erm-gradient) !important;
-}
-
-.report-cover.solution-cover {
-  background: linear-gradient(135deg, #374151 0%, #111827 100%) !important;
-}
-
-.phase-card ul li::before {
-  color: #6b7280 !important;
-}
-
-
-.ui-refresh-banner {
-  background: #f3f4f6 !important;
-  border-color: #e5e7eb !important;
-}
-
-.ui-refresh-banner__tag {
-  background: #374151 !important;
-}
-
-/* 无左侧「括号」式强调条 */
-.page-intro {
-  background: none !important;
-  border: none !important;
-  box-shadow: none !important;
-  padding: 0 !important;
-}
-
-.notice,
-.notice-info,
-.notice-success,
-.notice-warning,
-.notice-neutral {
-  border-left: none !important;
-  border: 1px solid var(--erm-border) !important;
-}
-
-.report-section h2,
-.card h3,
-.phase-card,
-.compare-card,
-.solution-block,
-.brief-card,
-.findings-block,
-.scenario-card,
-.deep-solution-card,
-.alert-center,
-.alert-center-critical,
-.alert-card,
-#phase1BenchPanel .card {
-  border-left: none !important;
-}
-
-.phase-card,
-.compare-card,
-.brief-card,
-.findings-block,
-.scenario-card,
-.solution-block {
-  border: 1px solid var(--erm-border) !important;
-}
-
-.content-page-dashboard .dashboard-hero {
-  border: 1px solid var(--erm-border) !important;
-  border-top: 1px solid var(--erm-border) !important;
-}
-
-.entry-hero .progress-bar .fill {
-  background: #374151 !important;
-}
-
-.content-page-dashboard .dashboard-hero {
-  border-top-color: #111827 !important;
+/* ---------- 打印 ---------- */
+@media print {
+  body { background: #fff; }
+  .sidebar, .no-print, .topbar, .header { display: none !important; }
+  .content { margin: 0 !important; }
+  .card { border: 1px solid #ccc; box-shadow: none; break-inside: avoid; }
 }

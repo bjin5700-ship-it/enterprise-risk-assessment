@@ -10,6 +10,9 @@ from __future__ import annotations
 from datetime import date
 from typing import Any
 
+from risk_engine import SHEET_SCORERS, AssessmentResult, RiskDimension, extract_all_data
+from risk_matrix import canonical_dim_name
+
 from risk_engine import (
     SHEET_SCORERS,
     AssessmentResult,
@@ -95,9 +98,21 @@ def assess_from_profile(payload: dict[str, Any]) -> AssessmentResult:
     total_weighted = 0.0
     total_weight = 0.0
 
-    for sheet_name, scorer in SHEET_SCORERS.items():
-        data = all_data.get(sheet_name, {})
-        dim = scorer(data)
+    from risk_matrix import canonical_dim_name
+
+    best: Dict[str, "RiskDimension"] = {}
+    for raw_sheet, data in (all_data or {}).items():
+        sheet_name = canonical_dim_name(raw_sheet)
+        scorer = SHEET_SCORERS.get(sheet_name)
+        if not scorer:
+            continue
+        dim = scorer(data or {})
+        cur = best.get(dim.name)
+        # 同名维度可能来自多个 sheet（别名/同函数注册）：以数据更全者计权一次，
+        # 避免空 sheet 拉低总分、重复注册双重计权（v2.7 审计修复）
+        if cur is None or len(data or {}) > len(cur.raw_data or {}):
+            best[dim.name] = dim
+    for dim in best.values():
         dimensions[dim.name] = dim
         total_weighted += dim.score * dim.weight
         total_weight += dim.weight

@@ -12,7 +12,7 @@ self.addEventListener("activate", (e) => {
 
 async function pollNotifications() {
   try {
-    const resp = await fetch("/erm/api/notifications?unread=1");
+    const resp = await fetch(new URL("api/notifications?unread=1", self.registration.scope));
     if (!resp.ok) return;
     const data = await resp.json();
     const unread = data.unread_count || 0;

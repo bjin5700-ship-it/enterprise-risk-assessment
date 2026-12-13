@@ -89,7 +89,7 @@ def _liquidity_stress(financial: dict, fin_score: float) -> dict:
     shock_pct = 30  # 收入下降30%
     survival_days = None
     if ocf is not None and ocf > 0:
-        survival_days = round(ocf / 12 * 0.7, 0)  # 粗算月现金流缓冲
+        survival_days = round(ocf / 12 * 0.7, 0)  # 月均经营现金流缓冲（万元）
     elif ocf is not None and ocf <= 0:
         survival_days = 0
 
@@ -104,7 +104,8 @@ def _liquidity_stress(financial: dict, fin_score: float) -> dict:
         "current_ratio": current,
         "operating_cashflow": ocf,
         "short_term_debt_ratio": short_debt,
-        "estimated_runway_months": survival_days,
+        "monthly_cash_buffer_wan": survival_days,  # 月均经营现金流缓冲（×0.7 折减）——非资金跑道
+        "estimated_runway_months": survival_days,  # 兼容旧字段名
         "status": status,
         "mitigation": [
             "激活13周 rolling cash forecast",

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import csv
 import json
+import threading
 import os
 import re
 import uuid
@@ -290,12 +291,19 @@ def sanitize_schedule_inplace(cfg: dict) -> bool:
     return changed
 
 
+_SCHED_LOCK = threading.Lock()
+
+
 def save_sync_schedule(cfg: dict, path: str = None) -> None:
+    # v2.7 审计修复：并行 worker 下的读改写改用锁 + 原子替换，防丢更新/写撕裂
     path = path or SYNC_SCHEDULE_FILE
     os.makedirs(os.path.dirname(path), exist_ok=True)
     normalized = normalize_schedule(cfg)
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(normalized, f, ensure_ascii=False, indent=2)
+    with _SCHED_LOCK:
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(normalized, f, ensure_ascii=False, indent=2)
+        os.replace(tmp, path)
 
 
 def upsert_sync_job(job: dict) -> dict:
@@ -319,6 +327,25 @@ def delete_sync_job(job_id: str) -> bool:
     sched["jobs"] = [j for j in sched["jobs"] if j.get("id") != job_id]
     save_sync_schedule(sched)
     return len(sched["jobs"]) < before
+
+
+def prune_integration_logs(days: int = 14) -> int:
+    """v2.7 审计修复：集成日志目录无上限增长（曾 5234 文件）。>days 天的删除。"""
+    import time as _time
+    cutoff = _time.time() - days * 86400
+    removed = 0
+    try:
+        for name in os.listdir(INTEGRATION_DIR):
+            fp = os.path.join(INTEGRATION_DIR, name)
+            try:
+                if os.path.isfile(fp) and os.path.getmtime(fp) < cutoff:
+                    os.remove(fp)
+                    removed += 1
+            except OSError:
+                continue
+    except OSError:
+        pass
+    return removed
 
 
 def _update_job_status(job_id: str, updates: dict) -> None:

@@ -226,7 +226,13 @@ async function loadDashboard() {
   }
   window.ERM_COMPANY = result.company_name;
   await ERM.applyWorkflow(result);
-  render(result);
+  try {
+    render(result);
+  } catch (renderErr) {
+    console.error("仪表盘渲染失败", renderErr);
+    const nb = document.getElementById("noticeBar");
+    if (nb) { nb.style.display = "block"; document.getElementById("noticeText").textContent = "该档案数据不完整，部分区块渲染跳过（" + renderErr.message + "）"; }
+  }
   ERM.bindWorkflowClicks(result.company_name, () => loadDashboard());
   ERM.initSectionBlocks();
   ERM.initSectionNav("sectionNav");
@@ -240,7 +246,7 @@ async function loadDashboard() {
 function render(result) {
   const analytics = result.analytics || {};
   document.getElementById("heroCompany").textContent = result.company_name;
-  document.getElementById("heroScore").textContent = result.overall_score.toFixed(2);
+  document.getElementById("heroScore").textContent = Number(result.overall_score || 0).toFixed(2);
   document.getElementById("heroLevel").textContent = result.overall_level;
   let sub = result.report_date;
   if (result.form_stats) sub += ` · 完成度 ${result.form_stats.completion_pct}%`;
@@ -297,7 +303,7 @@ function render(result) {
   ERM.renderEmergingRisks(document.getElementById("emergingRisksPanel"), analytics.emerging_risks || result.emerging_risks);
 
   ERM.renderDimTable(document.getElementById("dimTableBody"), result.dimensions);
-  ERM.renderRiskList(document.getElementById("riskList"), result.key_risks.slice(0, 10), "暂无关键风险");
+  ERM.renderRiskList(document.getElementById("riskList"), (result.key_risks || []).slice(0, 10), "暂无关键风险");
 
   ERM.destroyCharts(charts);
   charts.ring = ERM.renderScoreGauge(document.getElementById("scoreRing"), result.overall_score, result.overall_level, null);

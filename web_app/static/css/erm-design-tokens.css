@@ -28,14 +28,23 @@
   --erm-text-body: 0.875rem;
   --erm-text-caption: 0.8125rem;
 
-  /* UI chrome (neutral) */
-  --erm-accent: #111827;
-  --erm-accent-soft: rgba(17, 24, 39, 0.06);
-  --erm-accent-light: rgba(17, 24, 39, 0.14);
-  --erm-bg: #f9fafb;
+  /* Typography — 华尔街衬线标题 + 系统无衬线正文（零外部字体） */
+  --erm-font-serif: Georgia, "Times New Roman", "STZhongsong", "Songti SC", "SimSun", "Noto Serif SC", serif;
+  --erm-font-sans: -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Segoe UI", sans-serif;
+
+  /* UI chrome — CIRI 机构级：藏青 + 金 + 象牙白 */
+  --erm-accent: #0B1F3A;
+  --erm-accent-soft: rgba(11, 31, 58, 0.05);
+  --erm-accent-light: rgba(11, 31, 58, 0.14);
+  --erm-gold: #C4A35A;
+  --erm-gold-deep: #8A744A;
+  --erm-gold-line: #C4A35A;
+  --erm-gold-wash: #faf6ec;
+  --erm-ink: #0B1F3A;
+  --erm-bg: #FBFAF7;
   --erm-card: #ffffff;
-  --erm-border: #e5e7eb;
-  --erm-text-bright: #111827;
+  --erm-border: #E3E8EF;
+  --erm-text-bright: #0B1F3A;
   --erm-text: #374151;
   --erm-text-muted: #6b7280;
   --erm-text-dim: #9ca3af;
@@ -47,11 +56,20 @@
   --erm-radius-lg: 12px;
   --erm-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   --erm-shadow-md: 0 1px 3px rgba(15, 23, 42, 0.06);
-  --erm-gradient: linear-gradient(135deg, #374151 0%, #111827 100%);
-  --erm-table-head: #111827;
+  --erm-gradient: linear-gradient(135deg, #16304F 0%, #0B1F3A 100%);
+  --erm-table-head: #14263C;
 
   /* Charts / risk level semantics only */
   --erm-chart-green: #16a34a;
   --erm-chart-amber: #f59e0b;
   --erm-chart-red: #ef4444;
+
+  /* CVD 安全序列调色板（与保险建议书系统一致） */
+  --erm-chart-1: #3B6FB5;
+  --erm-chart-2: #C4692E;
+  --erm-chart-3: #0A9B90;
+  --erm-chart-4: #C99A1F;
+  --erm-chart-5: #C2537E;
+  --erm-chart-6: #7A55C9;
+  --erm-chart-7: #22884B;
 }

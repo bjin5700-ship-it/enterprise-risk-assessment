@@ -63,6 +63,7 @@ def build_correlation_matrix(result: AssessmentResult) -> dict:
                     "scores": f"{da.score:.2f} / {db.score:.2f}",
                     "strength": "强" if c >= 0.72 else "中",
                 })
+        matrix.append(row)  # v2.7 审计修复：此前矩阵从未写入，恒为空
     high_pairs.sort(key=lambda x: x["correlation"], reverse=True)
 
     return {

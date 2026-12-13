@@ -9,6 +9,7 @@ import hashlib
 import hmac
 import json
 import os
+import time
 from dataclasses import dataclass
 from typing import List, Optional
 
@@ -47,7 +48,6 @@ PUBLIC_GET_EXACT = frozenset({
     "/", "/report", "/login",
     "/ping", "/health", "/api/health",
     "/api/platform/capabilities",
-    "/api/bridge/riskos3/status",
     "/api/engines", "/api/auth/me", "/api/validate/uscc",
     "/api/notifications",
     "/api/integrations/oauth/callback",
@@ -58,8 +58,6 @@ PUBLIC_GET_EXACT = frozenset({
 PUBLIC_GET_PREFIXES = (
     "/static/",
     "/api/history",
-    "/api/external-risk",
-    "/api/phase1/closure",
 )
 PUBLIC_POST_PREFIXES = ("/api/auth/login", "/api/auth/logout", "/api/auth/session")
 ADMIN_PREFIXES = (
@@ -305,6 +303,15 @@ def user_from_jwt(token: str) -> Optional[ErmUser]:
         return None
     if payload.get("type") not in (None, "access"):
         return None
+    now = int(time.time())
+    exp = payload.get("exp")
+    if isinstance(exp, (int, float)) and now >= int(exp):
+        return None  # 令牌已过期
+    if isinstance(exp, (int, float)) and int(exp) - now > 30 * 86400:
+        return None  # 拒绝超长有效期令牌（v2.7 审计：原实现永不过期）
+    nbf = payload.get("nbf")
+    if isinstance(nbf, (int, float)) and now < int(nbf):
+        return None
     name = str(payload.get("email") or payload.get("preferred_username") or payload.get("sub") or "").strip()
     if not name:
         return None
@@ -364,9 +371,19 @@ def filter_history(records: List[dict], user: Optional[ErmUser]) -> List[dict]:
 
 
 def can_read_record(rec: dict, user: Optional[ErmUser]) -> bool:
+    # 演示档案公开；登录用户团队内可读（跨租户隔离依赖后续账号-租户绑定）
     if user:
         return True
     return is_demo_record(rec)
+
+
+def can_delete_record(rec: dict, user: Optional[ErmUser]) -> bool:
+    if not user:
+        return False
+    if user.can_admin():
+        return True
+    owner = str(rec.get("created_by") or "")
+    return bool(owner) and owner == user.username
 
 
 def _is_public(method: str, path: str) -> bool:
@@ -389,6 +406,19 @@ def _is_public(method: str, path: str) -> bool:
 
 def enforce_request():
     """before_request：返回 Flask 响应或 None。"""
+    # v2.7 审计：无 CSRF token 体系，改为 Origin 同源校验（浏览器一定带 Origin 的写请求）
+    if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+        origin = (request.headers.get("Origin") or "").strip()
+        if origin:
+            try:
+                from urllib.parse import urlsplit
+
+                o_host = urlsplit(origin).netloc.lower()
+                h_host = (request.host or "").lower()
+                if o_host and h_host and o_host != h_host:
+                    return jsonify({"error": "跨站请求被拒绝", "code": "ERR-CSRF"}), 403
+            except Exception:
+                pass
     if request.method == "OPTIONS":
         return None
     path = request.path or "/"
@@ -415,7 +445,7 @@ def enforce_request():
         if not user:
             return _deny(user, "需要评估人登录才能录入", html_redirect=True)
         if not user.can_enter():
-            return redirect(app_path("/report"))
+            return redirect(app_path("/report?denied=data-entry"))
         return None
 
     if path in LOGIN_PAGES and path not in ENTRY_PATHS:

@@ -32,6 +32,8 @@ MATRIX_FIELDS = [
 
 SKIP_MATRIX_SHEETS = {"企业基本信息", "综合评估", "其他补充信息"}
 
+import re
+
 SHEET_ALIASES = {
     "法律合规风险": "法律与合规风险",
     "法律与合规风险": "法律与合规风险",
@@ -71,13 +73,13 @@ def parse_scale(raw: Any, kind: str = "prob") -> Optional[int]:
     text = str(raw).strip()
     if not text:
         return None
-    if text[0].isdigit():
-        n = int(text[0])
-        return n if 1 <= n <= 5 else None
+    # v2.7 审计修复：先严格匹配 1-5，避免 "40-60%" 被截断成 4
+    if re.fullmatch(r"[1-5]", text):
+        return int(text)
     try:
         n = int(float(text))
         return n if 1 <= n <= 5 else None
-    except ValueError:
+    except (ValueError, TypeError):
         pass
     table = _PROB_WORDS if kind == "prob" else _IMPACT_WORDS
     for value, keys in table:

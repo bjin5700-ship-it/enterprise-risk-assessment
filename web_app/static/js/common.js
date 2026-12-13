@@ -253,7 +253,7 @@ const ERM = {
     container.innerHTML = `<strong><i class="fas fa-exchange-alt"></i> 与上次评估对比</strong>（${this.escapeHtml(previous.company_name)} · ${previous.assessed_at?.slice(0, 10) || ""}）
       <br>综合评分 ${previous.overall_score?.toFixed(2)} → ${current.overall_score.toFixed(2)}
       <span class="${cls}">${arrow} ${Math.abs(scoreDelta).toFixed(2)}</span>
-      · 等级 ${previous.overall_level} → ${current.overall_level}`;
+      · 等级 ${this.escapeHtml(String(previous.overall_level ?? ""))} → ${this.escapeHtml(String(current.overall_level ?? ""))}`;
   },
 
   renderRiskChangeMatrix(container, section, timeline) {
@@ -304,10 +304,13 @@ const ERM = {
     container.innerHTML = `<p class="gap-summary"><strong>${this.escapeHtml(summary.headline || "")}</strong></p>${paras}${board}<p class="action-meta">${this.escapeHtml(summary.maturity_note || "")}</p>`;
   },
 
-  escapeHtml(text) {
-    const div = document.createElement("div");
-    div.textContent = text == null ? "" : String(text);
-    return div.innerHTML;
+  escapeHtml(v) {
+    return String(v == null ? "" : v)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
   },
 
   fieldInputType(field) {
@@ -782,7 +785,7 @@ const ERM = {
   renderIndustryBenchmark(container, bench) {
     if (!container || !bench) return;
     const rows = (bench.benchmarks || []).map(b =>
-      `<tr><td>${this.escapeHtml(b.metric)}</td><td>${b.value}</td><td>${b.industry_threshold}</td>
+      `<tr><td>${this.escapeHtml(b.metric)}</td><td>${this.escapeHtml(String(b.value ?? "—"))}</td><td>${this.escapeHtml(String(b.industry_threshold ?? "—"))}</td>
       <td><span class="kri-status kri-${b.status === '超标' ? 'red' : 'green'}">${this.escapeHtml(b.status)}</span></td>
       <td style="font-size:12px;">${this.escapeHtml(b.note)}</td></tr>`).join("");
     container.innerHTML = `<p class="gap-summary">${this.escapeHtml(bench.industry)}行业 · ${this.escapeHtml(bench.overall_vs_industry || "")}</p>
@@ -1120,7 +1123,7 @@ const ERM = {
         <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;">
           <div>
             <div style="font-size:12px;color:var(--erm-text-muted,#64748b);">行业分位对标 · ${this.escapeHtml(bench.industry || "")}</div>
-            <div style="font-size:22px;font-weight:700;color:var(--erm-text-bright,#111827);margin-top:4px;">优于约 ${pct.better_than_peers_pct}% 同业</div>
+            <div style="font-size:22px;font-weight:700;color:var(--erm-text-bright,#111827);margin-top:4px;">优于约 ${this.escapeHtml(String(pct.better_than_peers_pct ?? '—'))}% 同业</div>
             <div style="font-size:13px;color:var(--erm-text,#334155);margin-top:4px;">${this.escapeHtml(pct.band || "")}</div>
           </div>
           <div style="font-size:12px;color:#64748b;max-width:360px;line-height:1.5;">${this.escapeHtml(pct.method_note || "")}</div>

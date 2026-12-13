@@ -29,8 +29,12 @@ def load_tenants_config() -> Dict[str, Any]:
 
 @lru_cache(maxsize=1)
 def load_kri_thresholds() -> Dict[str, Any]:
+    # v2.7 审计修复：坏文件不再炸掉 capabilities/平台中枢
     p = _ROOT / "config" / "kri_thresholds_v1.json"
-    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+    try:
+        return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+    except (json.JSONDecodeError, OSError):
+        return {}
 
 
 @lru_cache(maxsize=1)

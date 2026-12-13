@@ -29,6 +29,12 @@ class _PrefixMiddleware:
         prefix = (environ.get("HTTP_X_FORWARDED_PREFIX") or _os.environ.get("ERM_URL_PREFIX") or "").rstrip("/")
         if prefix:
             environ["SCRIPT_NAME"] = prefix
+            # v2.7：前缀未被上游剥离时自动剥离（nginx 已剥则此处为 no-op），本地裸跑/误配置自愈
+            path = environ.get("PATH_INFO", "")
+            if path == prefix:
+                environ["PATH_INFO"] = "/"
+            elif path.startswith(prefix + "/"):
+                environ["PATH_INFO"] = path[len(prefix):]
         return self.app(environ, start_response)
 
 

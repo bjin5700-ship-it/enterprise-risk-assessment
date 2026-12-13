@@ -379,4 +379,17 @@ def generate_report(result: AssessmentResult, output_path: str = None) -> str:
 
 
 def _suggest_action(dim) -> str:
- 
+    """按维度评分给出处置建议（v2.7 审计修复：原函数体缺失导致模块不可导入）。"""
+    try:
+        score = float(getattr(dim, "score", 0) or 0)
+    except (TypeError, ValueError):
+        score = 0.0
+    name = getattr(dim, "name", "该维度")
+    if score >= 3.5:
+        return f"{name}处于高风险区间，建议 30 日内启动专项治理并由管理层挂帅督办。"
+    if score >= 2.5:
+        return f"{name}风险偏高，建议纳入季度风险议程、完善控制措施并跟踪验证。"
+    if score >= 1.5:
+        return f"{name}风险中等，保持既有控制并定期监测关键指标。"
+    return f"{name}风险较低，维持现状并保持例行复核。"
+

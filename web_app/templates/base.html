@@ -4,16 +4,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}企业风险动态评估系统{% endblock %}</title>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <!-- v2.7 华尔街版：零外部 CDN（中国区加速），Chart.js / Font Awesome 全部本地 vendor -->
+  <script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}?v=erm-ws-20261213" defer></script>
   <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/erm-design-tokens.css') }}?v=erm-worldclass-20261016">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/common.css') }}?v=erm-worldclass-20261016">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/erm-ui-pages.css') }}?v=erm-worldclass-20261016">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/erm-theme-ciri-neutral.css') }}?v=erm-worldclass-20261016">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}?v=erm-ws-20261213">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/erm-design-tokens.css') }}?v=erm-ws-20261213">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/common.css') }}?v=erm-ws-20261213">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/erm-ui-pages.css') }}?v=erm-ws-20261213">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/erm-theme-ciri-neutral.css') }}?v=erm-ws-20261213">
   {% block head_extra %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
@@ -72,7 +70,7 @@
   </div>
 
   <script>window.ERM_BASE = "{{ erm_base }}";</script>
-  <script src="{{ url_for('static', filename='js/common.js') }}?v=erm-worldclass-20261016"></script>
+  <script src="{{ url_for('static', filename='js/common.js') }}?v=erm-ws-20261213"></script>
   {% block scripts %}{% endblock %}
   <script>
     (function () {

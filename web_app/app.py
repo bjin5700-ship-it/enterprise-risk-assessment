@@ -461,8 +461,10 @@ def _publish_latest_assessment(payload: dict) -> None:
         "warnings": (payload.get("warnings") or [])[:8],
     }
     os.makedirs(HISTORY_DIR, exist_ok=True)
-    with open(BRIDGE_LATEST_FILE, "w", encoding="utf-8") as f:
+    _tmp = BRIDGE_LATEST_FILE + ".tmp"
+    with open(_tmp, "w", encoding="utf-8") as f:
         json.dump(slim, f, ensure_ascii=False, indent=2)
+    os.replace(_tmp, BRIDGE_LATEST_FILE)
     url = (os.environ.get("ERA_BRIDGE_NOTIFY_URL") or "").strip()
     if not url:
         return
@@ -584,9 +586,12 @@ def generate_solution_data(result: AssessmentResult) -> dict:
 
 
 def _safe_filename(name: str, ext: str, prefix: str = "企业风险评估报告") -> str:
-    safe = re.sub(r'[\\/:*?"<>|]', "_", name).strip() or "未命名企业"
+    # v2.7 审计修复：截断长度/剔除控制符/加随机后缀，防 ENAMETOOLONG 与并发同名互踩
+    safe = re.sub(r'[\\/:*?"<>|\r\n\t\x00-\x1f]', "_", str(name or "")).strip() or "未命名企业"
+    safe = safe[:60]
     ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-    return f"{prefix}_{safe}_{ts}.{ext}"
+    import uuid as _uuid
+    return f"{prefix}_{safe}_{ts}_{_uuid.uuid4().hex[:6]}.{ext}"
 
 
 # ── 评估档案 ──
@@ -686,6 +691,11 @@ def api_platform_capabilities():
     cap = build_platform_capabilities(current_user())
     tid = tenant_from_session(session)
     cap["tenant"]["current"] = tid
+    if not current_user():
+        # v2.7 审计：匿名只暴露 SSO 能力，不泄漏租户/集团/档案信息
+        cap["tenant"].pop("group_roll_up", None)
+        cap["tenant"].pop("config", None)
+        return jsonify({"ok": True, "capabilities": cap})
     cap["tenant"]["group_roll_up"] = group_roll_up(load_history(), tid)
     rid = request.args.get("record_id") or ""
     if rid:
@@ -771,7 +781,6 @@ def api_governance_audit_log():
 def api_analysis_emerging_risks():
     try:
         data = request.get_json(force=True) or {}
-        from risk_engine import run_assessment_from_form
         result = run_assessment_from_form(data)
         from erm_emerging_risks import build_emerging_risks_package
         return jsonify({"ok": True, "package": build_emerging_risks_package(result, data)})
@@ -784,7 +793,6 @@ def api_analysis_emerging_risks_record(record_id):
     from erm_auth import can_read_record, current_user
     from erm_emerging_risks import build_emerging_risks_package
     from erm_store import get_assessment
-    from risk_engine import run_assessment_from_form
 
     rec = get_assessment(record_id)
     if not rec or not can_read_record(rec, current_user()):
@@ -830,7 +838,8 @@ def api_auth_oidc_callback():
     id_token = body.get("id_token") or ""
     user = user_from_jwt(id_token) if id_token else None
     if not user:
-        user = ErmUser(username=body.get("email") or "oidc-user", role="assessor", source="oidc")
+        # v2.7 审计修复：拒绝未验证的 id_token 一律不建会话（此前回退成 assessor）
+        return redirect(app_path("/login?error=oidc_unverified"))
     login_user(user)
     session.pop("oidc_state", None)
     return redirect(app_path("/data-entry"))
@@ -927,7 +936,7 @@ def api_auth_login():
 
     body = request.get_json(silent=True) or {}
     username = str(body.get("username") or "")
-    key = client_key(request.remote_addr or "", username)
+    key = client_key(request.headers.get("X-Real-IP") or request.remote_addr or "", username)
     allowed, retry = check_allowed(key)
     if not allowed:
         return jsonify({
@@ -1026,8 +1035,13 @@ def api_bridge_riskos3_canonical(record_id):
 def api_bridge_latest():
     if not os.path.isfile(BRIDGE_LATEST_FILE):
         return jsonify({"ok": False, "error": "尚无评估结果"}), 404
-    with open(BRIDGE_LATEST_FILE, "r", encoding="utf-8") as f:
-        return jsonify({"ok": True, "assessment": json.load(f)})
+    try:
+        with open(BRIDGE_LATEST_FILE, "r", encoding="utf-8") as f:
+            payload = json.load(f)
+    except (json.JSONDecodeError, OSError) as _exc:
+        # v2.7 审计修复：半写/损坏档案不再 500
+        return jsonify({"ok": False, "error": "最新评估档案损坏，请重新生成评估", "detail": str(_exc)[:120]}), 503
+    return jsonify({"ok": True, "assessment": payload})
 
 
 @app.route("/")
@@ -1052,7 +1066,10 @@ def solution():
 
 @app.route("/api/template")
 def api_template():
-    template = get_template_fields()
+    try:
+        template = get_template_fields()
+    except Exception as exc:
+        return jsonify({"error": "模板加载失败", "detail": str(exc)[:120]}), 503
     if not template:
         return jsonify({"error": "未找到企业风险 Excel 模板，请将 xlsx 文件放在项目根目录"}), 404
     fp = _find_template_xlsx()
@@ -1062,7 +1079,10 @@ def api_template():
 @app.route("/api/template/fields")
 def api_template_fields():
     """兼容旧前端：仅返回 sheet 字段 dict"""
-    template = get_template_fields()
+    try:
+        template = get_template_fields()
+    except Exception as exc:
+        return jsonify({"error": "模板加载失败", "detail": str(exc)[:120]}), 503
     if not template:
         return jsonify({"error": "未找到 Excel 模板"}), 404
     return jsonify(template)
@@ -1204,9 +1224,12 @@ def api_import_local_list():
 def api_import_local():
     try:
         filename = (request.get_json(force=True) or {}).get("filename")
-        if not filename or ".." in filename:
+        if not filename or ".." in filename or os.path.isabs(str(filename)) or re.match(r"^[A-Za-z]:", str(filename)):
             return jsonify({"error": "无效文件名"}), 400
-        fp = os.path.join(DATA_DIR, filename)
+        fp = os.path.realpath(os.path.join(DATA_DIR, filename))
+        data_root = os.path.realpath(DATA_DIR) + os.sep
+        if not fp.startswith(data_root):
+            return jsonify({"error": "无效文件名"}), 400
         if not os.path.isfile(fp):
             return jsonify({"error": "文件不存在"}), 404
         form_data = import_excel_file(fp)
@@ -1442,7 +1465,12 @@ def api_history_get(record_id):
 
 @app.route("/api/history/<record_id>", methods=["DELETE"])
 def api_history_delete(record_id):
-    from erm_store import delete_assessment
+    from erm_auth import can_delete_record, current_user
+    from erm_store import delete_assessment, get_assessment
+
+    rec = get_assessment(record_id)
+    if not rec or not can_delete_record(rec, current_user()):
+        return jsonify({"error": "仅创建人或管理员可删除档案", "code": "ERR-ERM-AUTH"}), 403
     ok = delete_assessment(record_id)
     return jsonify({"ok": True, "deleted": ok})
 
@@ -1558,6 +1586,12 @@ def api_object_get(oid):
         rec = get_evidence(oid)
         if not rec:
             return jsonify({"error": "对象不存在"}), 404
+        from erm_auth import can_read_record, current_user
+        from erm_store import get_assessment as _ga
+
+        linked = _ga(str(rec.get("assessment_id") or rec.get("record_id") or "")) if (rec.get("assessment_id") or rec.get("record_id")) else None
+        if linked is not None and not can_read_record(linked, current_user()):
+            return jsonify({"error": "未授权访问该对象", "code": "ERR-ERM-AUTH"}), 403
         path, data = open_object(rec)
         name = rec.get("filename") or "download"
         mime = rec.get("content_type") or "application/octet-stream"

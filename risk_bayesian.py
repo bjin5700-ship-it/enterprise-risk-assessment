@@ -145,7 +145,7 @@ def run_bayesian_update(
 
     interpretation = _interpret(
         prior_overall, posterior_overall, overall_delta, overall_trend,
-        len(significant), days, round(data_w * 100, 1),
+        len(significant), days, round(data_w * 100, 1), current,
     )
 
     return {
@@ -169,9 +169,11 @@ def run_bayesian_update(
 def _interpret(
     prior: float, posterior: float, delta: float, trend: str,
     sig_count: int, days: Optional[int], data_pct: float,
+    observation: Optional[float] = None,
 ) -> str:
+    obs_txt = f"{observation:.2f}" if observation is not None else f"{posterior:.2f}"
     parts = [
-        f"先验综合评分 {prior:.2f}，当前观测 {posterior:.2f}（融合权重：新数据 {data_pct}%）。",
+        f"先验综合评分 {prior:.2f}，当前观测 {obs_txt}（融合权重：新数据 {data_pct}%）。",
         f"后验综合评分 {posterior:.2f}，较先验{'+' if delta >= 0 else ''}{delta:.2f}（{trend}）。",
     ]
     if days is not None:

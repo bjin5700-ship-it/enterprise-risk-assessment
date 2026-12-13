@@ -1,0 +1,138 @@
+{
+  "mapping_version": "v1",
+  "catalog_source": "insurance-proposal LINE_CATALOG (28 lines)",
+  "dimensions": {
+    "财务风险": {
+      "erm_dimension_id": "financial",
+      "candidate_insurance_lines": ["credit", "trade_credit", "surety"],
+      "mapping_status": "mapped",
+      "aliases": []
+    },
+    "负债与偿债风险": {
+      "erm_dimension_id": "debt_service",
+      "candidate_insurance_lines": ["credit", "trade_credit", "surety"],
+      "mapping_status": "mapped",
+      "aliases": []
+    },
+    "法律与合规风险": {
+      "erm_dimension_id": "legal_compliance",
+      "candidate_insurance_lines": ["directors", "professional", "public"],
+      "mapping_status": "mapped",
+      "aliases": ["法律合规风险"]
+    },
+    "供应链风险": {
+      "erm_dimension_id": "supply_chain",
+      "candidate_insurance_lines": ["cargo", "trade_credit", "marine"],
+      "mapping_status": "mapped",
+      "aliases": []
+    },
+    "技术与信息安全风险": {
+      "erm_dimension_id": "technology_cyber",
+      "candidate_insurance_lines": ["cyber", "professional"],
+      "mapping_status": "mapped",
+      "aliases": ["技术风险"]
+    },
+    "人力资源风险": {
+      "erm_dimension_id": "human_resources",
+      "candidate_insurance_lines": ["employer", "group_medical"],
+      "mapping_status": "mapped",
+      "aliases": []
+    },
+    "税务风险": {
+      "erm_dimension_id": "tax",
+      "candidate_insurance_lines": ["directors", "professional"],
+      "mapping_status": "mapped",
+      "aliases": []
+    },
+    "行业与市场风险": {
+      "erm_dimension_id": "industry_market",
+      "candidate_insurance_lines": ["business_interruption", "public"],
+      "mapping_status": "mapped",
+      "aliases": ["行业政策风险"]
+    },
+    "经营风险": {
+      "erm_dimension_id": "operation",
+      "candidate_insurance_lines": ["business_interruption", "property"],
+      "mapping_status": "mapped",
+      "aliases": []
+    },
+    "生产运营风险": {
+      "erm_dimension_id": "production",
+      "candidate_insurance_lines": ["machinery", "property", "business_interruption"],
+      "mapping_status": "mapped",
+      "aliases": ["生产运营风险"]
+    },
+    "安全生产风险": {
+      "erm_dimension_id": "safety",
+      "candidate_insurance_lines": ["employer", "accident", "public"],
+      "mapping_status": "mapped",
+      "aliases": ["安全生产风险"]
+    },
+    "环境风险": {
+      "erm_dimension_id": "environment",
+      "candidate_insurance_lines": ["pollution", "environmental"],
+      "mapping_status": "mapped",
+      "aliases": []
+    },
+    "信用风险": {
+      "erm_dimension_id": "credit",
+      "candidate_insurance_lines": ["credit", "trade_credit"],
+      "mapping_status": "mapped",
+      "aliases": []
+    },
+    "关联方与集团风险": {
+      "erm_dimension_id": "related_party",
+      "candidate_insurance_lines": ["directors", "surety"],
+      "mapping_status": "mapped",
+      "aliases": []
+    },
+    "项目投资风险": {
+      "erm_dimension_id": "project_investment",
+      "candidate_insurance_lines": ["construction", "erection"],
+      "mapping_status": "mapped",
+      "aliases": []
+    },
+    "综合评估": {
+      "erm_dimension_id": "overall",
+      "candidate_insurance_lines": ["property", "public"],
+      "mapping_status": "mapped",
+      "aliases": []
+    },
+    "公司治理风险": {
+      "erm_dimension_id": "governance",
+      "candidate_insurance_lines": ["directors", "professional"],
+      "mapping_status": "mapped",
+      "aliases": []
+    },
+    "ESG与可持续发展风险": {
+      "erm_dimension_id": "esg",
+      "candidate_insurance_lines": ["pollution", "environmental", "directors"],
+      "mapping_status": "mapped",
+      "aliases": []
+    },
+    "战略与声誉风险": {
+      "erm_dimension_id": "reputation",
+      "candidate_insurance_lines": ["directors", "public", "product_liability"],
+      "mapping_status": "requires_review",
+      "aliases": []
+    },
+    "业务连续性风险": {
+      "erm_dimension_id": "bcm",
+      "candidate_insurance_lines": ["business_interruption", "property"],
+      "mapping_status": "mapped",
+      "aliases": []
+    },
+    "数据隐私合规风险": {
+      "erm_dimension_id": "privacy",
+      "candidate_insurance_lines": ["cyber", "professional"],
+      "mapping_status": "mapped",
+      "aliases": []
+    },
+    "反贿赂道德合规风险": {
+      "erm_dimension_id": "anti_bribery",
+      "candidate_insurance_lines": ["directors", "professional"],
+      "mapping_status": "mapped",
+      "aliases": []
+    }
+  }
+}

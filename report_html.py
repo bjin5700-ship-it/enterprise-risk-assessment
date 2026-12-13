@@ -386,7 +386,8 @@ new Chart(document.getElementById('barChart'), {
 </html>"""
 
     def generate(self) -> str:
-        from jinja2 import Template
+        from jinja2 import Environment, BaseLoader  # v2.7 审计：开启自动转义防存储型 XSS
+        _env = Environment(autoescape=True, loader=BaseLoader())
 
         sorted_dims = self._sorted_dimensions()
         key_risks = self._all_key_risks()
@@ -513,7 +514,7 @@ new Chart(document.getElementById('barChart'), {
         except Exception:
             pass
 
-        template = Template(self.TEMPLATE)
+        template = _env.from_string(self.TEMPLATE)
         html = template.render(
             company_name=self.result.company_name,
             report_date=self.result.report_date,

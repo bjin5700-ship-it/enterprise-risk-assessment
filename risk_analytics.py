@@ -97,7 +97,7 @@ def compute_risk_appetite(result: AssessmentResult, basic: dict) -> dict:
         "stated_appetite": appetite or "未声明",
         "implied_threshold": threshold,
         "within_appetite": not breach,
-        "breach_dimensions": [d.name for d in result.dimensions.values() if d.score >= threshold],
+        "breach_dimensions": [d.name for d in result.dimensions.values() if d.score > threshold],
         "recommendation": "综合风险超出承受度，建议董事会审议" if breach else "整体在可接受范围，持续监控",
     }
 

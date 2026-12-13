@@ -292,10 +292,13 @@ def _json_load() -> List[dict]:
 
 
 def _json_save(records: List[dict]) -> None:
+    # v2.7 审计修复：临时文件 + os.replace 原子落盘，避免半写损坏
     path = history_json_path()
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
         json.dump(records[:JSON_LIMIT], f, ensure_ascii=False, indent=2)
+    os.replace(tmp, path)
 
 
 def load_history() -> List[dict]:
@@ -428,7 +431,7 @@ def patch_register(item_id: str, fields: dict) -> Optional[dict]:
 
 def insert_kri_snapshot(row: dict) -> dict:
     rec = dict(row or {})
-    rec["id"] = str(rec.get("id") or uuid.uuid4())[:16]
+    rec["id"] = str(rec.get("id") or uuid.uuid4().hex)
     rec["company_name"] = rec.get("company_name") or "未命名企业"
     rec["assessed_at"] = rec.get("assessed_at") or _now().isoformat()
     if using_postgres():
@@ -535,7 +538,7 @@ def delete_company_kri(company_name: str) -> int:
 
 def upsert_reassessment_task(row: dict) -> dict:
     rec = dict(row or {})
-    rec["id"] = str(rec.get("id") or uuid.uuid4())[:12]
+    rec["id"] = str(rec.get("id") or uuid.uuid4().hex)
     with _connect() as conn:
         with conn.cursor() as cur:
             cur.execute(
@@ -845,6 +848,8 @@ def add_history_record(assessment: dict, note: str = "") -> dict:
 
         if has_request_context():
             user = current_user()
+            if user:
+                record["created_by"] = user.username
             record = enrich_history_metadata(
                 record,
                 tenant_from_session(flask_session),

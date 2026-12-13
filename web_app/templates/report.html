@@ -379,6 +379,20 @@ function renderReport(result) {
 
 document.getElementById("btnLoadDemoMfg")?.addEventListener("click", async () => {
   try { await ERM.loadDemoArchive("demo-mfg"); loadReport(); } catch (e) { ERM.toast(e.message, "error"); }
+
+  // 支持 ?id= 直达指定档案（深链/桥接）：轮询等选项填充后触发侧栏加载器
+  (async () => {
+    const rid = new URLSearchParams(location.search).get("id");
+    if (!rid) return;
+    const sel = document.getElementById("globalHistorySelect");
+    if (!sel) return;
+    for (let i = 0; i < 30; i++) {
+      if (sel.querySelector(`option[value="${CSS.escape(rid)}"]`)) break;
+      await new Promise(r => setTimeout(r, 100));
+    }
+    sel.value = rid;
+    if (sel.value === rid) sel.dispatchEvent(new Event("change"));
+  })();
 });
 document.getElementById("btnLoadDemoChem")?.addEventListener("click", async () => {
   try { await ERM.loadDemoArchive("demo-chem"); loadReport(); } catch (e) { ERM.toast(e.message, "error"); }
