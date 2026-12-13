@@ -398,6 +398,11 @@ document.getElementById("btnLoadDemoChem")?.addEventListener("click", async () =
   try { await ERM.loadDemoArchive("demo-chem"); loadReport(); } catch (e) { ERM.toast(e.message, "error"); }
 });
 
-loadReport();
+// v2.9：大档案超出 sessionStorage 配额时按 id 回取（ensureAssessment 兜底）
+if (ERM.getAssessment()) {
+  loadReport();
+} else {
+  ERM.ensureAssessment().then((a) => { if (a) loadReport(); }).catch(() => {});
+}
 </script>
 {% endblock %}

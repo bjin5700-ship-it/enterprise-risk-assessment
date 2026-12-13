@@ -307,6 +307,11 @@ function renderSolution(solution) {
   ERM.renderClosedLoop(document.getElementById("closedLoopSolution"), solution.closed_loop || solution.analytics?.closed_loop);
 }
 
-loadSolution();
+// v2.9：大档案超出 sessionStorage 配额时按 id 回取（ensureAssessment 兜底）
+if (ERM.getAssessment()) {
+  loadSolution();
+} else {
+  ERM.ensureAssessment().then((a) => { if (a) loadSolution(); }).catch(() => {});
+}
 </script>
 {% endblock %}
