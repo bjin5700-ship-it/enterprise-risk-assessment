@@ -364,10 +364,37 @@ def is_demo_record(rec: dict) -> bool:
     return name.startswith("DEMO-") or note.startswith("演示") or rid.startswith("demo-")
 
 
+def user_allowed_tenants(user: Optional["ErmUser"]) -> Optional[List[str]]:
+    """v2.8 A3：users.json 中 per-user "tenants": [...] 绑定；admin 返回 None（不限）。"""
+    if not user or user.can_admin():
+        return None
+    try:
+        data = json.loads(open(USERS_FILE, "r", encoding="utf-8").read())
+        for u in data.get("users") or []:
+            if str(u.get("username") or "") == user.username:
+                t = u.get("tenants")
+                if isinstance(t, list) and t:
+                    return [str(x) for x in t]
+    except (OSError, ValueError, AttributeError):
+        pass
+    return None
+
+
+def tenant_allows(rec_tenant: str, allowed: Optional[List[str]]) -> bool:
+    if allowed is None:
+        return True
+    return (rec_tenant or "") in allowed or not rec_tenant
+
+
 def filter_history(records: List[dict], user: Optional[ErmUser]) -> List[dict]:
-    if user:
+    if not user:
+        return [r for r in records if is_demo_record(r)]
+    allowed = user_allowed_tenants(user)
+    if allowed is None:
         return list(records)
-    return [r for r in records if is_demo_record(r)]
+    # v2.8 A3：绑定租户的用户只见本租户档案（演示档案保留）
+    return [r for r in records
+            if is_demo_record(r) or tenant_allows(str(r.get("tenant_id") or ""), allowed)]
 
 
 def can_read_record(rec: dict, user: Optional[ErmUser]) -> bool:

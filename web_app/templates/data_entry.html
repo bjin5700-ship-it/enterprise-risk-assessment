@@ -7,6 +7,16 @@
 {% endblock %}
 
 {% block content %}
+<div class="card no-print" style="margin-bottom:14px;border-top:3px solid var(--erm-ink,#0B1F3A);">
+  <h3 style="margin:0 0 8px;"><i class="fas fa-file-invoice-dollar"></i> 财报自动接入（v2.8）<span class="badge" style="margin-left:8px;">A1</span></h3>
+  <p class="hint" style="margin:0 0 8px;">粘贴年报/财报文本（含科目名与金额，支持 元/万元/亿 自动折算），系统识别科目并计算 资产负债率、流动比率、净利率、ROE、应收周转天数 等派生字段 → 仅预填空白字段，已填值不覆盖。</p>
+  <textarea id="finImportText" rows="4" placeholder="例：&#10;资产总计 85,600万元&#10;负债合计 52,300万元&#10;营业收入 41,200万元&#10;净利润 3,150万元&#10;经营活动产生的现金流量净额 5,800万元" style="width:100%;box-sizing:border-box;font-size:13px;padding:10px;border:1px solid #C9D3DE;border-radius:2px;"></textarea>
+  <div style="margin-top:8px;display:flex;gap:10px;align-items:center;">
+    <button type="button" class="btn btn-primary btn-sm" onclick="importFinancialText()">解析并预填</button>
+    <span id="finImportResult" style="font-size:12.5px;color:var(--erm-text-muted,#5B6B80);"></span>
+  </div>
+</div>
+
 <div class="page-intro no-print">
   <h1 class="page-title">企业风险数据采集</h1>
   <p class="page-subtitle">21 工作表结构化录入 · Excel / 证据包 · 评估前诚实性门禁</p>
@@ -221,6 +231,39 @@
 {% block scripts %}
 <script>
 let templateData = {}, formData = {}, sheetNames = [];
+
+// v2.8 A1：财报自动接入（粘贴年报/报表文本 → 派生比率预填，不覆盖已填值）
+async function importFinancialText() {
+  const box = document.getElementById("finImportText");
+  const out = document.getElementById("finImportResult");
+  const text = (box?.value || "").trim();
+  if (!text) { out.textContent = "请先粘贴财报文本（资产负债表/利润表/现金流量表行项）。"; return; }
+  out.textContent = "解析中…";
+  try {
+    const resp = await fetch("/api/financials/import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+    const j = await resp.json();
+    if (!j.ok) throw new Error(j.error || "解析失败");
+    let applied = 0;
+    const skipped = [];
+    Object.entries(j.fields || {}).forEach(([field, value]) => {
+      if (field === "员工总数(人)") {
+        if (!(formData["企业基本信息"] || {})["员工总数(人)"]) { formData["企业基本信息"] = formData["企业基本信息"] || {}; formData["企业基本信息"][field] = value; applied++; }
+        return;
+      }
+      if (!formData["财务风险"]) formData["财务风险"] = {};
+      const cur = formData["财务风险"][field];
+      if (cur === "" || cur == null || cur === 0) { formData["财务风险"][field] = value; applied++; }
+      else if (cur !== value) skipped.push(field);
+    });
+    ERM.saveDraft(formData);
+    renderForm(sheetNames[currentSheetIndex]); updateProgress();
+    out.innerHTML = `识别 ${Object.keys(j.fields || {}).length} 项，已预填 <b>${applied}</b> 项` +
+      (skipped.length ? `；跳过已填字段：${ERM.escapeHtml(skipped.join("、"))}` : "") +
+      `（置信度 ${j.confidence}%）。${ERM.escapeHtml((j.warnings || []).join(" "))}`;
+  } catch (e) {
+    out.textContent = "导入失败：" + e.message;
+  }
+}
 let currentSheetIndex = 0, previewCharts = {}, previewTimer = null, autosaveTimer = null;
 let showKeyOnly = false, fieldSearchQuery = "", lastAssessment = null, kpiHintTimer = null;
 

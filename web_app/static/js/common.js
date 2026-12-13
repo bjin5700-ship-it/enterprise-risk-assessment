@@ -782,6 +782,89 @@ const ERM = {
         <span style="font-size:11px;color:#888;">（${this.escapeHtml(r.framework || "")}）</span></div>`).join("");
   },
 
+  // v2.8 A2：FAIR-lite 年化损失量化面板（金额口径，假设全明示）
+  renderLossQuantification(container, fq) {
+    if (!container) return;
+    if (!fq || fq.ok === false || !fq.risks || !fq.risks.length) {
+      container.innerHTML = `<div class="card" style="padding:14px 18px;color:var(--erm-text-muted,#64748b);font-size:13px;">损失量化暂不可用（需完成关键风险维度填报后自动生成）。</div>`;
+      return;
+    }
+    const gate = fq.gate_blocked;
+    const rows = fq.risks.slice(0, 6).map(r => `
+      <tr><td>${this.escapeHtml(r.dimension)}</td>
+      <td class="zh">${this.escapeHtml(r.driver || "")}</td>
+      <td class="num">${this.escapeHtml(String(r.lef_per_year ?? "—"))}</td>
+      <td class="num">${this.escapeHtml(String(r.severity_mode_wan ?? "—"))}</td>
+      <td class="num">${this.escapeHtml(String(r.ale_p50_wan ?? "—"))}</td>
+      <td class="num"><b>${this.escapeHtml(String(r.ale_p90_wan ?? "—"))}</b></td></tr>`).join("");
+    const caveat = gate
+      ? `<div class="notice" style="margin-top:10px;">⚠ 数据置信度不足 40%：金额被诚实门禁封堵，以下仅为方法演示值，禁止引用。</div>`
+      : `<div style="margin-top:8px;font-size:11.5px;color:var(--erm-text-muted,#64748b);line-height:1.6;">${this.escapeHtml((fq.caveats || []).join(" "))}</div>`;
+    container.innerHTML = `<div class="card" style="padding:16px 20px;">
+      <h3 style="margin:0 0 6px;"><i class="fas fa-coins"></i> 年化损失量化（FAIR-lite · 万元/年）</h3>
+      <div style="display:flex;gap:26px;flex-wrap:wrap;margin:8px 0 12px;">
+        <div><div style="font-size:11px;color:var(--erm-text-muted,#64748b);letter-spacing:.14em;">TOTAL ALE P50</div>
+          <div style="font-family:var(--erm-font-serif,serif);font-size:24px;color:var(--erm-ink,#0B1F3A);font-variant-numeric:tabular-nums;">${this.escapeHtml(String(fq.total_ale_p50_wan ?? "—"))}</div></div>
+        <div><div style="font-size:11px;color:var(--erm-text-muted,#64748b);letter-spacing:.14em;">TOTAL ALE P90</div>
+          <div style="font-family:var(--erm-font-serif,serif);font-size:24px;color:var(--erm-ink,#0B1F3A);font-variant-numeric:tabular-nums;">${this.escapeHtml(String(fq.total_ale_p90_wan ?? "—"))}</div></div>
+        <div><div style="font-size:11px;color:var(--erm-text-muted,#64748b);letter-spacing:.14em;">TOP 贡献</div>
+          <div style="font-size:14px;color:var(--erm-ink,#0B1F3A);padding-top:6px;">${this.escapeHtml(fq.top_contributor || "—")} · ${this.escapeHtml(String(fq.top_contributor_share_pct ?? "—"))}%</div></div>
+        <div><div style="font-size:11px;color:var(--erm-text-muted,#64748b);letter-spacing:.14em;">规模因子</div>
+          <div style="font-size:14px;color:var(--erm-ink,#0B1F3A);padding-top:6px;">×${this.escapeHtml(String(fq.size_factor ?? "—"))}（${this.escapeHtml(fq.size_basis || "")}）</div></div>
+      </div>
+      <table class="dim-table"><thead><tr><th>维度</th><th>损失驱动（zh）</th><th class="num">频率/年</th><th class="num">单次强度</th><th class="num">ALE P50</th><th class="num">ALE P90</th></tr></thead>
+      <tbody>${rows}</tbody></table>
+      ${caveat}
+    </div>`;
+  },
+
+  // v2.8 B10：压力场景库面板（列表 + 一键叠加）
+  async renderScenarioPanel(container, recordId) {
+    if (!container) return;
+    container.innerHTML = `<div class="card" style="padding:16px 20px;">
+      <h3 style="margin:0 0 10px;"><i class="fas fa-theater-masks"></i> 压力场景库（一键叠加）</h3>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+        <select id="scenarioSelect" style="flex:1;min-width:240px;padding:8px 10px;"><option value="">加载场景中…</option></select>
+        <select id="scenarioMult" style="padding:8px 10px;"><option value="0.5">轻度 ×0.5</option><option value="1" selected>标准 ×1.0</option><option value="1.5">极端 ×1.5</option></select>
+        <button class="btn btn-primary btn-sm" id="btnScenarioApply" type="button">叠加压力测试</button>
+      </div>
+      <div id="scenarioResult" style="margin-top:12px;"></div>
+    </div>`;
+    const sel = container.querySelector("#scenarioSelect");
+    try {
+      const resp = await fetch("/api/scenarios");
+      const j = await resp.json();
+      sel.innerHTML = '<option value="">— 选择场景 —</option>' +
+        (j.scenarios || []).map(s => `<option value="${this.escapeHtml(s.id)}">${this.escapeHtml(s.name)}（${this.escapeHtml(s.category)}）</option>`).join("");
+    } catch (e) {
+      sel.innerHTML = '<option value="">场景库加载失败</option>';
+    }
+    container.querySelector("#btnScenarioApply").addEventListener("click", async () => {
+      const sid = sel.value;
+      const mult = parseFloat(container.querySelector("#scenarioMult").value || "1");
+      const outBox = container.querySelector("#scenarioResult");
+      if (!sid) { this.toast("请先选择场景", "error"); return; }
+      outBox.innerHTML = '<p class="gap-summary">计算中…</p>';
+      try {
+        const resp = await fetch("/api/scenarios/apply", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ record_id: recordId || "", scenario_id: sid, multiplier: mult }) });
+        const j = await resp.json();
+        if (!j.ok) throw new Error(j.error || "叠加失败");
+        const dims = (j.shocked_dimensions || []).map(d =>
+          `<tr><td>${this.escapeHtml(d.dimension)}</td><td class="num">${d.before?.toFixed?.(2) ?? d.before}</td><td class="num"><b>${d.after?.toFixed?.(2) ?? d.after}</b></td><td class="num">+${d.delta?.toFixed?.(2) ?? d.delta}</td></tr>`).join("");
+        outBox.innerHTML = `
+          <div style="display:flex;gap:22px;flex-wrap:wrap;margin:6px 0 10px;">
+            <div><div style="font-size:11px;color:var(--erm-text-muted,#64748b);letter-spacing:.14em;">综合分（叠加前 → 后）</div>
+            <div style="font-family:var(--erm-font-serif,serif);font-size:20px;color:var(--erm-ink,#0B1F3A);">${j.overall_before} → <b>${j.overall_after}</b>（+${j.overall_delta}）</div></div>
+            <div style="font-size:12px;color:var(--erm-text-muted,#64748b);max-width:520px;padding-top:14px;">${this.escapeHtml(j.disclaimer || "")}</div>
+          </div>
+          ${dims ? `<table class="dim-table"><thead><tr><th>维度</th><th class="num">叠加前</th><th class="num">叠加后</th><th class="num">上浮</th></tr></thead><tbody>${dims}</tbody></table>` : ""}
+          ${(j.actions || []).length ? `<div style="margin-top:10px;font-size:12.5px;line-height:1.7;"><b>应对要点：</b>${(j.actions || []).map(a => this.escapeHtml(a)).join("；")}</div>` : ""}`;
+      } catch (e) {
+        outBox.innerHTML = `<p class="gap-summary">叠加失败：${this.escapeHtml(e.message)}</p>`;
+      }
+    });
+  },
+
   renderIndustryBenchmark(container, bench) {
     if (!container || !bench) return;
     const rows = (bench.benchmarks || []).map(b =>

@@ -736,7 +736,7 @@ def api_platform_tenant():
     if not user or not user.can_write():
         return jsonify({"error": "需要评估人权限", "code": "ERR-ERM-AUTH"}), 403
     body = request.get_json(silent=True) or {}
-    tid = set_tenant_session(session, str(body.get("tenant_id") or ""))
+    tid = set_tenant_session(session, str(body.get("tenant_id") or ""), user=user)
     return jsonify({"ok": True, "tenant_id": tid})
 
 
@@ -775,6 +775,168 @@ def api_governance_audit_log():
         "model_registry": load_model_registry(),
         "entries": list_governance_audit(limit),
     })
+
+
+# ────────── v2.8 世界级对齐：损失量化 · 场景库 · 集团传导 · 财报接入 · 模型验证 · EN 报告 · KRI 直推 ──────────
+
+@app.route("/api/analysis/loss-quantification", methods=["POST"])
+def api_loss_quantification():
+    """FAIR-lite 年化损失（万元）：基于当前表单数据，金额口径明示假设。"""
+    try:
+        data = request.get_json(silent=True) or {}
+        from risk_fair import run_loss_quantification
+
+        form = data.get("form_data") or {}
+        result = run_assessment_from_form(form)
+        conf = (result.analytics or {}).get("confidence") if hasattr(result, "analytics") else None
+        out = run_loss_quantification(result, form, confidence_pct=(conf or {}).get("score") if isinstance(conf, dict) else None)
+        return jsonify({"ok": True, "package": out})
+    except Exception as exc:
+        return jsonify({"ok": False, "error": str(exc)[:200]}), 400
+
+
+@app.route("/api/analysis/loss-quantification/<record_id>", methods=["GET"])
+def api_loss_quantification_record(record_id):
+    from erm_auth import can_read_record, current_user
+    from erm_store import get_assessment
+
+    rec = get_assessment(record_id)
+    if not rec or not can_read_record(rec, current_user()):
+        return jsonify({"error": "未授权", "code": "ERR-ERM-AUTH"}), 401
+    cached = ((rec.get("analytics") or {}).get("loss_quantification"))
+    if cached and not request.args.get("refresh"):
+        return jsonify({"ok": True, "package": cached, "source": "cache"})
+    from risk_fair import run_loss_quantification
+
+    form = rec.get("all_raw_data") or (rec.get("assessment") or {}).get("all_raw_data") or {}
+    if not form:
+        return jsonify({"ok": False, "error": "no_form_data"}), 400
+    result = run_assessment_from_form(form)
+    out = run_loss_quantification(result, form)
+    return jsonify({"ok": True, "package": out, "source": "computed"})
+
+
+@app.route("/api/scenarios", methods=["GET"])
+def api_scenarios_list():
+    from scenario_library import list_scenarios
+    return jsonify(list_scenarios(industry=request.args.get("industry") or "",
+                                  category=request.args.get("category") or ""))
+
+
+@app.route("/api/scenarios/apply", methods=["POST"])
+def api_scenarios_apply():
+    """场景叠加压力测试：form_data 或 record_id 二选一。"""
+    try:
+        data = request.get_json(silent=True) or {}
+        from scenario_library import apply_scenario
+
+        rid = str(data.get("record_id") or "")
+        if rid:
+            from erm_auth import can_read_record, current_user
+            from erm_store import get_assessment
+
+            rec = get_assessment(rid)
+            if not rec or not can_read_record(rec, current_user()):
+                return jsonify({"error": "未授权", "code": "ERR-ERM-AUTH"}), 401
+            form = rec.get("all_raw_data") or (rec.get("assessment") or {}).get("all_raw_data") or {}
+        else:
+            form = data.get("form_data") or {}
+        if not form:
+            return jsonify({"ok": False, "error": "no_form_data"}), 400
+        result = run_assessment_from_form(form)
+        out = apply_scenario(result, str(data.get("scenario_id") or ""), float(data.get("multiplier") or 1.0))
+        status = 200 if out.get("ok") else 400
+        return jsonify(out), status
+    except Exception as exc:
+        return jsonify({"ok": False, "error": str(exc)[:200]}), 400
+
+
+@app.route("/api/group/graph", methods=["GET"])
+def api_group_graph():
+    from erm_group_graph import run_group_graph
+    out = run_group_graph()
+    return jsonify(out), (200 if out.get("ok") else 200)
+
+
+@app.route("/api/group/graph", methods=["PUT"])
+def api_group_graph_save():
+    user = current_user()
+    if not user or not user.can_admin():
+        return jsonify({"error": "需要管理员", "code": "ERR-ERM-AUTH"}), 403
+    from erm_group_graph import load_group_config, run_group_graph, save_group_config
+
+    body = request.get_json(silent=True) or {}
+    cfg = load_group_config()
+    if isinstance(body.get("entities"), list):
+        cfg["entities"] = body["entities"]
+    if isinstance(body.get("edges"), list):
+        cfg["edges"] = body["edges"]
+    save_group_config(cfg)
+    return jsonify({"ok": True, "graph": run_group_graph()})
+
+
+@app.route("/api/financials/import", methods=["POST"])
+def api_financials_import():
+    """A1 财报自动接入：粘贴文本或表格行 → 表单字段预填包（不落库，仅预览）。"""
+    try:
+        data = request.get_json(silent=True) or {}
+        from data_financials import import_financials
+
+        out = import_financials(text=str(data.get("text") or ""), rows=data.get("rows"))
+        return jsonify(out), (200 if out.get("ok") else 400)
+    except Exception as exc:
+        return jsonify({"ok": False, "error": str(exc)[:200]}), 400
+
+
+@app.route("/api/model/validation", methods=["GET"])
+def api_model_validation():
+    user = current_user()
+    if not user or not user.can_admin():
+        return jsonify({"error": "需要管理员", "code": "ERR-ERM-AUTH"}), 403
+    from model_validation import run_validation
+    return jsonify(run_validation())
+
+
+@app.route("/api/analysis/en-board-report/<record_id>", methods=["GET"])
+def api_en_board_report(record_id):
+    from erm_auth import can_read_record, current_user
+    from erm_store import get_assessment
+
+    rec = get_assessment(record_id)
+    if not rec:
+        return jsonify({"error": "档案不存在"}), 404
+    if not can_read_record(rec, current_user()):
+        return jsonify({"error": "未授权", "code": "ERR-ERM-AUTH"}), 401
+    asm = rec.get("assessment") if isinstance(rec.get("assessment"), dict) else rec
+    from report_english import build_en_board_report
+
+    out = build_en_board_report(asm, analytics=asm.get("analytics"))
+    resp = app.response_class(out["html"], mimetype="text/html")
+    resp.headers["Content-Disposition"] = f"inline; filename=en-board-{record_id[:18]}.html"
+    return resp
+
+
+@app.route("/api/integrations/kri/push", methods=["POST"])
+def api_kri_push():
+    """B8 KRI 直推：机器令牌（bridge token）或管理员会话。"""
+    from erm_auth import current_user
+    from era_bridge_api import BRIDGE_TOKEN
+
+    user = current_user()
+    token_ok = False
+    if BRIDGE_TOKEN:
+        got = (request.headers.get("X-ERM-Token") or request.headers.get("X-Insurance-Token") or "").strip()
+        import hmac as _hmac
+
+        token_ok = bool(got) and _hmac.compare_digest(got, BRIDGE_TOKEN)
+    if not (token_ok or (user and user.can_admin())):
+        return jsonify({"error": "需要机器令牌或管理员", "code": "ERR-ERM-AUTH"}), 403
+    from erm_kri_intake import record_kri_push
+
+    body = request.get_json(silent=True) or {}
+    out = record_kri_push(str(body.get("company_name") or ""), body.get("values") or [],
+                          source=str(body.get("source") or "external"))
+    return jsonify(out), (200 if out.get("ok") else 400)
 
 
 @app.route("/api/analysis/emerging-risks", methods=["POST"])

@@ -70,6 +70,8 @@
   <div class="section-header" data-toggle="sec-platform"><h3><i class="fas fa-plug"></i> 规则评估 · 量化 · 证据 · 桥接</h3><span class="section-toggle"><i class="fas fa-chevron-down"></i></span></div>
   <div class="section-body">
     <div id="platformHubDetail" class="platform-hub-detail"></div>
+    <div id="lossQuantPanel" style="margin-top:12px;"></div>
+    <div id="scenarioPanel" style="margin-top:12px;"></div>
     <div id="platformFinancingPanel" class="card" style="margin-top:12px;display:none;">
       <h3><i class="fas fa-coins"></i> 风险融资策略（WO-05）</h3>
       <div id="platformFinancingBody"></div>
@@ -258,6 +260,9 @@ function render(result) {
   ERM.renderPhase1Enhancement(result);
   ERM.loadTaskList(document.getElementById("taskListPanel"));
   ERM.renderExecutiveBrief(document.getElementById("executiveBriefPanel"), result.executive_brief || analytics.executive_brief);
+  // v2.8：损失量化 + 场景库
+  ERM.renderLossQuantification(document.getElementById("lossQuantPanel"), analytics.loss_quantification);
+  ERM.renderScenarioPanel(document.getElementById("scenarioPanel"), ERM.getAssessmentId() || result.history_id || "");
   ERM.renderAlertCenter(document.getElementById("alertCenterPanel"), result.alerts || analytics.alerts);
   const cl = result.closed_loop || analytics.closed_loop;
   if (cl) {

@@ -60,12 +60,19 @@ def tenant_from_session(session: dict) -> str:
     return str(load_tenants_config().get("default_tenant_id") or "cir-sentinel")
 
 
-def set_tenant_session(session: dict, tenant_id: str) -> str:
+def set_tenant_session(session: dict, tenant_id: str, user=None) -> str:
+    """v2.8 A3：切换租户受账号绑定约束（users.json "tenants":[...]，admin 不限）。"""
     cfg = load_tenants_config()
     allowed = {t["id"] for t in cfg.get("tenants") or []}
     tid = (tenant_id or "").strip()
     if tid not in allowed:
         tid = str(cfg.get("default_tenant_id") or "cir-sentinel")
+    if user is not None:
+        from erm_auth import user_allowed_tenants
+
+        binding = user_allowed_tenants(user)
+        if binding is not None and tid not in binding:
+            tid = binding[0]  # 越权切换回退到第一个授权租户
     session["erm_tenant_id"] = tid
     return tid
 

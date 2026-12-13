@@ -257,4 +257,13 @@ def enrich_assessment_full(result, form_stats=None, basic_info=None, assessed_at
     except Exception as _em_exc:
         base["emerging_risks"] = {"error": str(_em_exc)[:200]}
 
+    try:
+        # v2.8 A2：FAIR-lite 年化损失量化（金额口径，假设全明示；置信度不足被门禁封堵）
+        from risk_fair import run_loss_quantification
+
+        conf = (base.get("confidence") or {}).get("score")
+        base["loss_quantification"] = run_loss_quantification(result, form_data, confidence_pct=conf)
+    except Exception as _fq_exc:
+        base["loss_quantification"] = {"ok": False, "error": str(_fq_exc)[:200]}
+
     return base
