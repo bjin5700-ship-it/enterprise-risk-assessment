@@ -1,0 +1,36 @@
+{
+  "generated_at": "2026-10-15T10:32:45.197112+00:00",
+  "contract": "phase2-risk-financing-input-v1",
+  "cases": [
+    {
+      "case": "dimension_with_score",
+      "risk_id": "t-fin-1__financial",
+      "validation_status": "pass",
+      "errors": [],
+      "warnings": [],
+      "assessment_status": "complete",
+      "optional_quality": "unknown"
+    },
+    {
+      "case": "missing_score",
+      "risk_id": "t-fin-2__legal_compliance",
+      "validation_status": "pass",
+      "errors": [],
+      "warnings": [],
+      "assessment_status": "insufficient_data",
+      "optional_quality": "unknown"
+    },
+    {
+      "case": "negative_inherent_equals_loss",
+      "validation_status": "fail",
+      "errors": [
+        "inherent_risk_must_not_equal_loss_amount",
+        "unverified_insurance_aggregate_limit"
+      ]
+    }
+  ],
+  "summary": {
+    "passed": 2,
+    "total": 3
+  }
+}

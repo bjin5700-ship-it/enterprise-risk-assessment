@@ -1,0 +1,130 @@
+/**
+ * CIRI neutral chrome — UI 不用品牌绿；图表语义色见 common.js LEVEL_COLORS / Chart.js
+ */
+:root {
+  --erm-accent: #111827;
+  --erm-accent-soft: rgba(17, 24, 39, 0.06);
+  --erm-accent-light: rgba(17, 24, 39, 0.14);
+  --erm-gradient: linear-gradient(135deg, #374151 0%, #111827 100%);
+  --erm-focus-ring: 0 0 0 3px rgba(17, 24, 39, 0.12);
+}
+
+.btn-primary:hover,
+.empty-state .btn:hover {
+  background: #1f2937 !important;
+}
+
+.dashboard-hero {
+  background: var(--erm-card) !important;
+  color: var(--erm-text-bright) !important;
+  border: 1px solid var(--erm-border) !important;
+  box-shadow: var(--erm-shadow) !important;
+}
+
+.notice-info {
+  background: #f3f4f6 !important;
+  color: #374151 !important;
+}
+
+.notice-success {
+  background: #f9fafb !important;
+  color: #374151 !important;
+}
+
+.btn-success {
+  background: #374151 !important;
+  border-color: #374151 !important;
+}
+
+.btn-success:hover {
+  background: #1f2937 !important;
+}
+
+.sheet-tab.complete {
+  border-color: #9ca3af !important;
+}
+
+.sheet-tab .filled-dot {
+  background: #6b7280 !important;
+}
+
+.kpi-table th {
+  background: var(--erm-table-head, #111827) !important;
+}
+
+.report-cover {
+  background: var(--erm-gradient) !important;
+}
+
+.report-cover.solution-cover {
+  background: linear-gradient(135deg, #374151 0%, #111827 100%) !important;
+}
+
+.phase-card ul li::before {
+  color: #6b7280 !important;
+}
+
+
+.ui-refresh-banner {
+  background: #f3f4f6 !important;
+  border-color: #e5e7eb !important;
+}
+
+.ui-refresh-banner__tag {
+  background: #374151 !important;
+}
+
+/* 无左侧「括号」式强调条 */
+.page-intro {
+  background: none !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+
+.notice,
+.notice-info,
+.notice-success,
+.notice-warning,
+.notice-neutral {
+  border-left: none !important;
+  border: 1px solid var(--erm-border) !important;
+}
+
+.report-section h2,
+.card h3,
+.phase-card,
+.compare-card,
+.solution-block,
+.brief-card,
+.findings-block,
+.scenario-card,
+.deep-solution-card,
+.alert-center,
+.alert-center-critical,
+.alert-card,
+#phase1BenchPanel .card {
+  border-left: none !important;
+}
+
+.phase-card,
+.compare-card,
+.brief-card,
+.findings-block,
+.scenario-card,
+.solution-block {
+  border: 1px solid var(--erm-border) !important;
+}
+
+.content-page-dashboard .dashboard-hero {
+  border: 1px solid var(--erm-border) !important;
+  border-top: 1px solid var(--erm-border) !important;
+}
+
+.entry-hero .progress-bar .fill {
+  background: #374151 !important;
+}
+
+.content-page-dashboard .dashboard-hero {
+  border-top-color: #111827 !important;
+}

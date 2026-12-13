@@ -1,0 +1,30 @@
+{
+  "generated_at": "2026-10-15T10:45:38.022648+00:00",
+  "engine_version": "phase2-strategy-v1",
+  "cases": [
+    {
+      "case": "financial_high_inherent",
+      "risk_id": "st1__financial",
+      "strategy_statuses": {
+        "risk_retention": "REQUIRES_REVIEW",
+        "control_mitigation": "APPLICABLE",
+        "insurance_transfer": "REQUIRES_REVIEW",
+        "hybrid": "REQUIRES_REVIEW"
+      },
+      "ranking_status": "INSUFFICIENT_DATA",
+      "all_four_strategies": true
+    },
+    {
+      "case": "unmapped_dimension",
+      "risk_id": "st2__custom",
+      "strategy_statuses": {
+        "risk_retention": "INSUFFICIENT_DATA",
+        "control_mitigation": "INSUFFICIENT_DATA",
+        "insurance_transfer": "NOT_MAPPED",
+        "hybrid": "REQUIRES_REVIEW"
+      },
+      "ranking_status": "INSUFFICIENT_DATA",
+      "all_four_strategies": true
+    }
+  ]
+}

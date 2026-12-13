@@ -1,5 +1,5 @@
 {
-  "company_name": "X",
+  "company_name": "AuditTestCo",
   "overall_score": 1.0,
   "overall_level": "数据不足",
   "scoring_suppressed": true,
@@ -8,7 +8,7 @@
     "gate_label": "数据不足 · 不建议直接决策",
     "confidence_score": 5,
     "key_completion_pct": 0.7,
-    "completion_pct": 0.3,
+    "completion_pct": 0.6,
     "scoring_sheets_filled": 0,
     "scoring_sheets_total": 20,
     "missing_key_fields": [],
@@ -26,18 +26,18 @@
     "recommended_min_key_pct": 50,
     "recommended_min_confidence": 60
   },
-  "assessed_at": "2026-08-21T22:31:17.697983",
+  "assessed_at": "2026-09-17T14:58:35.011712",
   "form_stats": {
     "total_fields": 332,
-    "filled_fields": 1,
-    "completion_pct": 0.3,
+    "filled_fields": 2,
+    "completion_pct": 0.6,
     "key_total": 141,
     "key_filled": 1,
     "key_completion_pct": 0.7,
     "sheet_stats": {
       "企业基本信息": {
         "total": 22,
-        "filled": 1,
+        "filled": 2,
         "complete": false,
         "partial": true
       },
@@ -166,11 +166,6 @@
     "scoring_sheets_filled": 0
   },
   "warnings": [
-    "【诚实性】数据门禁未通过：综合等级改为「数据不足」，不对标同业、不计算 KRI 健康度、不把空观测当改善。",
-    "关键字段完成度较低（1/141），评估结果可能不够准确",
-    "整体填写完成度较低，建议补充更多字段以获得可靠评估",
-    "【数据门禁】数据不足 · 不建议直接决策",
-    "当前置信度偏低，综合评分与整改优先级可能偏差较大，勿作为董事会终局依据。",
-    "优先补齐企业基本信息、财务、经营、合规、安全等高权重表。"
+    "【诚实性】数据门禁未通过：综合等级改为「数据不足」，不对标同业、不计算 KRI 健康度、不把空观测当改善。"
   ]
 }

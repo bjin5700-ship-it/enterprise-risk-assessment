@@ -1,0 +1,16 @@
+{
+  "version": "kri-thresholds-v1",
+  "defaults": {
+    "overall_score_warn": 2.8,
+    "overall_score_critical": 3.2,
+    "kri_health_warn": 65,
+    "kri_health_critical": 50,
+    "grey_kri_max": 8
+  },
+  "sla_days": {
+    "P0": 7,
+    "P1": 30,
+    "P2": 90,
+    "P3": 180
+  }
+}

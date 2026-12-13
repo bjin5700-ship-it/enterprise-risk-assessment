@@ -1,20 +1,22 @@
 {% extends "base.html" %}
 {% block title %}登录 - 企业风险动态评估系统{% endblock %}
-{% block header_title %}<i class="fas fa-sign-in-alt"></i> 登录{% endblock %}
+{% block body_class %}layout-auth{% endblock %}
+{% block header_title %}登录{% endblock %}
 
 {% block content %}
-<div class="card" style="max-width:420px;margin:40px auto;padding:28px;">
-  <h3 style="margin:0 0 8px;">评估工作台登录</h3>
-  <p style="font-size:13px;color:#666;margin-bottom:16px;">公网可浏览演示报告。数据录入、评估提交与配置写入需要登录。角色：评估人 / 审批人 / 只读董事 / 管理员。</p>
+<div class="card auth-card">
+  <h3 class="page-title" style="font-size:1.375rem;margin-bottom:8px;">评估工作台登录</h3>
+  <p class="auth-lead">公网可浏览演示报告。数据录入、评估提交与配置写入需要登录。角色：评估人 / 审批人 / 只读董事 / 管理员。</p>
   {% if not auth_enabled %}
   <p class="notice notice-info" style="font-size:13px;">当前环境未开启强制登录。</p>
   {% endif %}
   <form id="loginForm">
-    <label>用户名</label>
+    <label for="loginUser">用户名</label>
     <input type="text" id="loginUser" name="username" autocomplete="username" required placeholder="红旗">
-    <label style="margin-top:10px;display:block;">密码</label>
+    <label for="loginPass">密码</label>
     <input type="password" id="loginPass" name="password" autocomplete="current-password" required>
     <button type="submit" class="btn btn-primary" style="margin-top:16px;width:100%;"><i class="fas fa-unlock"></i> 登录</button>
+    <a id="btnOidcLogin" class="btn btn-outline" style="margin-top:10px;width:100%;display:none;text-align:center;" href="#"><i class="fas fa-building"></i> 企业 SSO (OIDC)</a>
     <p id="loginErr" style="color:#b91c1c;font-size:13px;margin-top:10px;display:none;"></p>
   </form>
   <p style="font-size:12px;color:#888;margin-top:16px;">密钥（SMTP / OAuth / FCM）只在服务器环境变量中配置，不会出现在本页。</p>
@@ -24,6 +26,14 @@
 {% block scripts %}
 <script>
 (function () {
+  fetch("/api/platform/capabilities").then(r => r.json()).then(j => {
+    const sso = j.capabilities?.sso;
+    const btn = document.getElementById("btnOidcLogin");
+    if (btn && sso?.oidc_configured) {
+      btn.style.display = "block";
+      btn.href = "/api/auth/oidc/start?redirect=1";
+    }
+  }).catch(() => {});
   const next = new URLSearchParams(location.search).get("next") || "/data-entry";
   document.getElementById("loginForm").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -41,8 +51,8 @@
       });
       const json = await resp.json();
       if (!resp.ok) throw new Error(json.error || "登录失败");
-      const dest = next.startsWith("/") ? (window.ermUrl ? window.ermUrl(next) : next) : "/";
-      location.href = dest;
+      const dest = json.next || "/data-entry";
+      location.href = window.ermUrl ? window.ermUrl(dest) : dest;
     } catch (ex) {
       err.textContent = ex.message;
       err.style.display = "block";

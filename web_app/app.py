@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """
 企业风险动态评估系统 - Web 版
 基于 Flask 的可视化风险评估平台
@@ -676,6 +676,184 @@ def api_engines():
     })
 
 
+@app.route("/api/platform/capabilities", methods=["GET"])
+def api_platform_capabilities():
+    from erm_auth import current_user
+    from erm_platform_hub import build_platform_capabilities, tenant_from_session
+
+    from erm_platform_hub import group_roll_up
+
+    cap = build_platform_capabilities(current_user())
+    tid = tenant_from_session(session)
+    cap["tenant"]["current"] = tid
+    cap["tenant"]["group_roll_up"] = group_roll_up(load_history(), tid)
+    rid = request.args.get("record_id") or ""
+    if rid:
+        from erm_store import get_assessment
+        from erm_auth import can_read_record
+
+        rec = get_assessment(rid)
+        user = current_user()
+        if rec and can_read_record(rec, user):
+            from erm_platform_hub import insurance_deep_link, kri_ops_evaluate
+            asm = rec.get("assessment") or rec
+            cap["record_context"] = {
+                "record_id": rid,
+                "company_name": rec.get("company_name"),
+                "enterprise_id": rec.get("enterprise_id"),
+                "model_version": rec.get("model_version"),
+                "kri_ops": kri_ops_evaluate(asm if isinstance(asm, dict) else {}),
+                "insurance_deep_link": insurance_deep_link(rid, rec.get("company_name") or ""),
+            }
+    return jsonify({"ok": True, "capabilities": cap})
+
+
+@app.route("/api/platform/tenant", methods=["GET", "PUT"])
+def api_platform_tenant():
+    from erm_platform_hub import load_tenants_config, set_tenant_session, tenant_from_session, group_roll_up
+    from erm_auth import current_user
+
+    if request.method == "GET":
+        tid = tenant_from_session(session)
+        records = load_history()
+        return jsonify({
+            "ok": True,
+            "tenant_id": tid,
+            "tenants": load_tenants_config().get("tenants") or [],
+            "group_roll_up": group_roll_up(records, tid),
+        })
+    user = current_user()
+    if not user or not user.can_write():
+        return jsonify({"error": "需要评估人权限", "code": "ERR-ERM-AUTH"}), 403
+    body = request.get_json(silent=True) or {}
+    tid = set_tenant_session(session, str(body.get("tenant_id") or ""))
+    return jsonify({"ok": True, "tenant_id": tid})
+
+
+@app.route("/api/platform/kri-thresholds", methods=["GET", "PUT"])
+def api_platform_kri_thresholds():
+    from erm_platform_hub import load_kri_thresholds, append_governance_audit
+    from erm_auth import current_user
+
+    if request.method == "GET":
+        return jsonify({"ok": True, "thresholds": load_kri_thresholds()})
+    user = current_user()
+    if not user or not user.can_admin():
+        return jsonify({"error": "需要管理员", "code": "ERR-ERM-AUTH"}), 403
+    body = request.get_json(silent=True) or {}
+    path = os.path.join(ROOT_DIR, "config", "kri_thresholds_v1.json")
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(body, f, ensure_ascii=False, indent=2)
+    from erm_platform_hub import load_kri_thresholds as _lk
+
+    _lk.cache_clear()
+    append_governance_audit("kri.thresholds.updated", "config", "kri_thresholds_v1", {}, user.username)
+    return jsonify({"ok": True})
+
+
+@app.route("/api/governance/audit-log", methods=["GET"])
+def api_governance_audit_log():
+    from erm_auth import current_user
+    from erm_platform_hub import list_governance_audit, load_model_registry
+
+    user = current_user()
+    if not user:
+        return jsonify({"error": "未登录", "code": "ERR-ERM-AUTH"}), 401
+    limit = min(100, int(request.args.get("limit") or 40))
+    return jsonify({
+        "ok": True,
+        "model_registry": load_model_registry(),
+        "entries": list_governance_audit(limit),
+    })
+
+
+@app.route("/api/analysis/emerging-risks", methods=["POST"])
+def api_analysis_emerging_risks():
+    try:
+        data = request.get_json(force=True) or {}
+        from risk_engine import run_assessment_from_form
+        result = run_assessment_from_form(data)
+        from erm_emerging_risks import build_emerging_risks_package
+        return jsonify({"ok": True, "package": build_emerging_risks_package(result, data)})
+    except Exception as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+
+
+@app.route("/api/analysis/emerging-risks/<record_id>", methods=["GET"])
+def api_analysis_emerging_risks_record(record_id):
+    from erm_auth import can_read_record, current_user
+    from erm_emerging_risks import build_emerging_risks_package
+    from erm_store import get_assessment
+    from risk_engine import run_assessment_from_form
+
+    rec = get_assessment(record_id)
+    if not rec or not can_read_record(rec, current_user()):
+        return jsonify({"error": "未授权", "code": "ERR-ERM-AUTH"}), 401
+    asm = rec.get("assessment") if isinstance(rec.get("assessment"), dict) else rec
+    cached = (asm.get("analytics") or {}).get("emerging_risks")
+    if cached and not request.args.get("refresh"):
+        return jsonify({"ok": True, "package": cached, "source": "cache"})
+    form = asm.get("all_raw_data") or {}
+    if not form:
+        return jsonify({"ok": False, "error": "no_form_data"}), 400
+    result = run_assessment_from_form(form)
+    return jsonify({"ok": True, "package": build_emerging_risks_package(result, form), "source": "computed"})
+
+
+@app.route("/api/auth/oidc/start", methods=["GET"])
+def api_auth_oidc_start():
+    from erm_oidc_auth import oidc_enabled, start_oidc_login
+    from erm_auth import app_path
+
+    if not oidc_enabled():
+        return jsonify({"ok": False, "error": "OIDC 未配置", "code": "ERR-ERM-OIDC"}), 503
+    url = start_oidc_login()
+    if request.args.get("redirect") == "1":
+        return redirect(url)
+    return jsonify({"ok": True, "authorization_url": url})
+
+
+@app.route("/api/auth/oidc/callback", methods=["GET"])
+def api_auth_oidc_callback():
+    from erm_auth import app_path, login_user, user_from_jwt, ErmUser
+    from erm_oidc_auth import exchange_code, oidc_enabled
+
+    if not oidc_enabled():
+        return redirect(app_path("/login"))
+    state = request.args.get("state") or ""
+    if state != session.get("oidc_state"):
+        return redirect(app_path("/login?error=oidc_state"))
+    code = request.args.get("code") or ""
+    ok, body = exchange_code(code)
+    if not ok:
+        return redirect(app_path("/login?error=oidc_token"))
+    id_token = body.get("id_token") or ""
+    user = user_from_jwt(id_token) if id_token else None
+    if not user:
+        user = ErmUser(username=body.get("email") or "oidc-user", role="assessor", source="oidc")
+    login_user(user)
+    session.pop("oidc_state", None)
+    return redirect(app_path("/data-entry"))
+
+
+@app.route("/api/bridge/insurance/deep-link", methods=["GET"])
+def api_bridge_insurance_deep_link():
+    from erm_platform_hub import insurance_deep_link, insurance_catalog_meta
+    from erm_store import get_assessment
+    from erm_auth import can_read_record, current_user
+
+    rid = request.args.get("record_id") or ""
+    risk_id = request.args.get("risk_id") or ""
+    company = request.args.get("company_name") or ""
+    if rid:
+        rec = get_assessment(rid)
+        if not rec or not can_read_record(rec, current_user()):
+            return jsonify({"error": "无权或不存在", "code": "ERR-ERM-AUTH"}), 404
+        company = rec.get("company_name") or company
+    url = insurance_deep_link(rid, company, risk_id)
+    return jsonify({"ok": True, "url": url, "catalog": insurance_catalog_meta()})
+
+
 @app.route("/api/validate/uscc")
 def api_validate_uscc():
     from credit_code import validate_credit_code, normalize_credit_code
@@ -803,6 +981,45 @@ def hmac_ok(got: str, expected: str) -> bool:
     if not got or not expected:
         return False
     return _hmac.compare_digest(got, expected)
+
+
+@app.route("/api/bridge/riskos3/status", methods=["GET"])
+def api_bridge_riskos3_status():
+    from erm_riskos3_adapter import probe_riskos3
+
+    return jsonify({"ok": True, **probe_riskos3()})
+
+
+@app.route("/api/phase1/closure/<record_id>", methods=["GET"])
+def api_phase1_closure(record_id):
+    from erm_auth import can_read_record, current_user
+    from erm_phase1_closure import build_closure_readonly_view
+    from erm_store import get_assessment
+
+    rec = get_assessment(record_id)
+    if not rec:
+        return jsonify({"ok": False, "error": "record_not_found"}), 404
+    if not can_read_record(rec, current_user()):
+        return jsonify({"error": "未登录或无权查看", "code": "ERR-ERM-AUTH"}), 401
+    link = request.args.get("link_riskos3", "1") != "0"
+    return jsonify(build_closure_readonly_view(rec, link_riskos3=link))
+
+
+@app.route("/api/bridge/riskos3/canonical/<record_id>", methods=["GET"])
+def api_bridge_riskos3_canonical(record_id):
+    from erm_auth import can_read_record, current_user
+    from erm_riskos3_adapter import enrich_with_riskos3, to_canonical_from_erm_record
+    from erm_store import get_assessment
+
+    rec = get_assessment(record_id)
+    if not rec:
+        return jsonify({"ok": False, "error": "record_not_found"}), 404
+    if not can_read_record(rec, current_user()):
+        return jsonify({"error": "未登录或无权查看", "code": "ERR-ERM-AUTH"}), 401
+    canonical = to_canonical_from_erm_record(rec)
+    if request.args.get("link_riskos3", "1") != "0":
+        canonical = enrich_with_riskos3(canonical)
+    return jsonify({"ok": True, "canonical": canonical})
 
 
 @app.route("/api/bridge/latest")
@@ -1023,6 +1240,11 @@ def _assess_form_payload(data: dict, *, strict: bool, save_history: bool, note: 
     if save_history:
         record = add_history_record(payload, note=note)
         payload["history_id"] = record["id"]
+        try:
+            from erm_operational_ops import maybe_create_kri_sla_tasks
+            payload["kri_sla_ops"] = maybe_create_kri_sla_tasks(payload, payload.get("company_name") or "")
+        except Exception:
+            pass
     return payload
 
 
@@ -1140,6 +1362,64 @@ def api_history_save():
         return jsonify(record)
     except Exception as exc:
         return jsonify({"error": str(exc)}), 500
+
+
+@app.route("/api/risks/<risk_id>/transfer-assessment", methods=["GET"])
+def api_risk_transfer_assessment(risk_id):
+    """只读：剩余风险与保险转移决策包（非报价/非承保）。"""
+    from erm_auth import can_read_record, current_user
+    from erm_store import get_assessment
+    from erm_transfer_assessment import build_transfer_assessment, parse_risk_id
+
+    rid, dim_slug = parse_risk_id(risk_id)
+    if not rid:
+        return jsonify({"ok": False, "error": "invalid_risk_id"}), 400
+    rec = get_assessment(rid)
+    if not rec:
+        return jsonify({"ok": False, "error": "record_not_found"}), 404
+    if not can_read_record(rec, current_user()):
+        return jsonify({"error": "未登录或无权查看", "code": "ERR-ERM-AUTH"}), 401
+    payload = build_transfer_assessment(rec, risk_id=risk_id, dim_slug=dim_slug)
+    return jsonify(payload)
+
+
+@app.route("/api/risks/<risk_id>/risk-financing-input", methods=["GET"])
+def api_risk_financing_input(risk_id):
+    """只读：Phase 2 风险融资决策输入包（非报价/非承保）。"""
+    from erm_auth import can_read_record, current_user
+    from erm_risk_financing_contract import build_and_validate
+    from erm_store import get_assessment
+    from erm_transfer_assessment import parse_risk_id
+
+    rid, dim_slug = parse_risk_id(risk_id)
+    if not rid:
+        return jsonify({"ok": False, "error": "invalid_risk_id"}), 400
+    rec = get_assessment(rid)
+    if not rec:
+        return jsonify({"ok": False, "error": "record_not_found"}), 404
+    if not can_read_record(rec, current_user()):
+        return jsonify({"error": "未登录或无权查看", "code": "ERR-ERM-AUTH"}), 401
+    payload, _report = build_and_validate(rec, risk_id=risk_id, dim_slug=dim_slug)
+    return jsonify(payload)
+
+
+@app.route("/api/risks/<risk_id>/risk-financing-strategies", methods=["GET"])
+def api_risk_financing_strategies(risk_id):
+    """只读：Phase 2 风险融资四类策略比较（非报价/非承保）。"""
+    from erm_auth import can_read_record, current_user
+    from erm_risk_financing import build_risk_financing_strategies
+    from erm_store import get_assessment
+    from erm_transfer_assessment import parse_risk_id
+
+    rid, dim_slug = parse_risk_id(risk_id)
+    if not rid:
+        return jsonify({"ok": False, "error": "invalid_risk_id"}), 400
+    rec = get_assessment(rid)
+    if not rec:
+        return jsonify({"ok": False, "error": "record_not_found"}), 404
+    if not can_read_record(rec, current_user()):
+        return jsonify({"error": "未登录或无权查看", "code": "ERR-ERM-AUTH"}), 401
+    return jsonify(build_risk_financing_strategies(rec, risk_id=risk_id, dim_slug=dim_slug))
 
 
 @app.route("/api/history/<record_id>", methods=["GET"])

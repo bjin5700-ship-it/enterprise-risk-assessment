@@ -38,7 +38,7 @@ def provider_status() -> dict:
         return {
             "provider": "demo_fixture",
             "connected": True,
-            "note": "内置司法/信用证据库（中金国际演示；配置 TIANYANCHA_TOKEN 可切换商业源）",
+            "note": "内置司法/信用证据库（CIRI 演示；配置 TIANYANCHA_TOKEN 可切换商业源）",
         }
     if forced in ("tianyancha", "tyc") and tyc:
         return {"provider": "tianyancha", "connected": True, "note": "天眼查商业 API"}

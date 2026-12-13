@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}解决方案 - 企业风险动态评估系统{% endblock %}
-{% block header_title %}<i class="fas fa-lightbulb"></i> 风险解决方案报告{% endblock %}
+{% block header_title %}风险解决方案{% endblock %}
 {% block header_actions %}
 <div class="no-print" id="solutionExport" style="display:none;gap:6px;">
   <button class="btn btn-outline btn-sm" data-export="solution-docx"><i class="fas fa-file-word"></i> 导出 Word</button>
@@ -8,9 +8,13 @@
   <button class="btn btn-outline btn-sm" onclick="window.print()"><i class="fas fa-print"></i> 打印</button>
 </div>
 {% endblock %}
-{% block content_class %}content-narrow{% endblock %}
+{% block content_class %}content-narrow content-page-solution{% endblock %}
 
 {% block content %}
+<div class="page-intro no-print">
+  <h1 class="page-title">整改与行动方案</h1>
+  <p class="page-subtitle">优先级矩阵 · 可执行行动项 · KPI 与路线图（ISO 31000 Treat）</p>
+</div>
 <div class="empty-state" id="emptyState">
   <i class="fas fa-lightbulb"></i>
   <p>暂无评估数据，请先完成评估或从侧栏选择评估档案</p>

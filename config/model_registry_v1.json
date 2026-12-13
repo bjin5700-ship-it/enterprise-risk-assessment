@@ -1,0 +1,13 @@
+{
+  "active_model_id": "erm-rules-v2.0.0-intl",
+  "models": [
+    {
+      "id": "erm-rules-v2.0.0-intl",
+      "label": "ERM 规则引擎 · 国际顾问版",
+      "approved_at": "2026-10-01",
+      "approver_role": "admin",
+      "regulatory_note": "市场参考测算，非正式监管报送模型",
+      "components": ["risk_engine", "risk_honesty", "iso_risk_matrix", "monte_carlo", "scenario_tcf"]
+    }
+  ]
+}

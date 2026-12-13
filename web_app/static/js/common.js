@@ -1120,7 +1120,7 @@ const ERM = {
         <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;">
           <div>
             <div style="font-size:12px;color:var(--erm-text-muted,#64748b);">行业分位对标 · ${this.escapeHtml(bench.industry || "")}</div>
-            <div style="font-size:22px;font-weight:700;color:var(--erm-accent,#0d9f6e);margin-top:4px;">优于约 ${pct.better_than_peers_pct}% 同业</div>
+            <div style="font-size:22px;font-weight:700;color:var(--erm-text-bright,#111827);margin-top:4px;">优于约 ${pct.better_than_peers_pct}% 同业</div>
             <div style="font-size:13px;color:var(--erm-text,#334155);margin-top:4px;">${this.escapeHtml(pct.band || "")}</div>
           </div>
           <div style="font-size:12px;color:#64748b;max-width:360px;line-height:1.5;">${this.escapeHtml(pct.method_note || "")}</div>
@@ -1623,6 +1623,187 @@ const ERM = {
     const json = await resp.json();
     if (!resp.ok) throw new Error(json.error || "注册失败");
     return json.device;
+  },
+
+  _platformStatusPill(ok, label) {
+    const cls = ok ? "platform-pill platform-pill--ok" : "platform-pill platform-pill--off";
+    return `<span class="${cls}">${this.escapeHtml(label)}</span>`;
+  },
+
+  async renderPlatformHub(summaryEl, detailEl, opts = {}) {
+    if (!summaryEl && !detailEl) return;
+    const recordId = opts.recordId || this.getAssessmentId() || "";
+    const q = recordId ? `?record_id=${encodeURIComponent(recordId)}` : "";
+    let cap = null;
+    try {
+      const resp = await fetch(`/api/platform/capabilities${q}`);
+      const json = await resp.json();
+      cap = json.capabilities;
+    } catch (e) {
+      if (summaryEl) summaryEl.innerHTML = `<p class="gap-summary">平台能力加载失败：${this.escapeHtml(e.message)}</p>`;
+      return;
+    }
+    if (!cap) return;
+    const r = cap.rules_engine || {};
+    const qn = cap.quant_apis || {};
+    const ext = cap.external_evidence?.provider || {};
+    const r3 = cap.riskos3_bridge?.status || {};
+    const ins = cap.insurance_bridge || {};
+    const sso = cap.sso || {};
+    const store = cap.storage || {};
+    const tenant = cap.tenant || {};
+    const pills = [
+      this._platformStatusPill(true, `规则 ${r.model_version || "—"}`),
+      this._platformStatusPill(!!qn.endpoints?.length, "量化 API"),
+      this._platformStatusPill(!!ext.connected, ext.connected ? "外部证据已接" : "外部证据演示"),
+      this._platformStatusPill(!!r3.reachable, r3.reachable ? "RiskOS3 在线" : "RiskOS3 离线"),
+      this._platformStatusPill((ins.mapping?.distinct_insurance_lines || 0) > 0, `险种映射 ${ins.mapping?.distinct_insurance_lines || 0}/28`),
+      this._platformStatusPill(!!sso.oidc_configured, sso.oidc_configured ? "SSO OIDC" : "SSO 待配置"),
+      this._platformStatusPill(store.history_backend === "postgres", store.history_backend === "postgres" ? "PG 主存" : "JSON 主存"),
+    ].join(" ");
+    if (summaryEl) {
+      summaryEl.innerHTML = `
+        <h3 class="platform-hub-title"><i class="fas fa-plug"></i> 平台能力与集成</h3>
+        <p class="gap-summary">规则评估、量化 API、外部证据、RiskOS3 / 保险桥 — 生产环境常驻可见（不仅依赖折叠区块）。</p>
+        <div class="platform-pill-row">${pills}</div>
+        <div class="toolbar-row" style="margin-top:10px;flex-wrap:wrap;gap:8px;">
+          <button type="button" class="btn btn-outline btn-sm" id="btnProbeRiskOS3"><i class="fas fa-link"></i> 探测 RiskOS3</button>
+          <button type="button" class="btn btn-outline btn-sm" id="btnProbeExternal"><i class="fas fa-search"></i> 探测外部证据</button>
+          <button type="button" class="btn btn-outline btn-sm" id="btnLoadFinancing"><i class="fas fa-coins"></i> WO-05 融资策略</button>
+          <a class="btn btn-primary btn-sm" id="btnInsuranceDeep" href="#" target="_blank" rel="noopener"><i class="fas fa-shield-alt"></i> 打开保险建议书</a>
+        </div>`;
+      summaryEl.querySelector("#btnProbeRiskOS3")?.addEventListener("click", async () => {
+        const j = await (await fetch("/api/bridge/riskos3/status")).json();
+        this.toast(j.reachable ? "RiskOS3 可达" : "RiskOS3 不可达", j.reachable ? "success" : "info");
+      });
+      summaryEl.querySelector("#btnProbeExternal")?.addEventListener("click", async () => {
+        const company = opts.company || window.ERM_COMPANY || "";
+        const j = await (await fetch("/api/external-risk", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ company_name: company }),
+        })).json();
+        this.toast(j.note || `命中 ${(j.suggested_fields || []).length} 条`, "info");
+      });
+      summaryEl.querySelector("#btnLoadFinancing")?.addEventListener("click", () => {
+        this.loadRiskFinancingPanel(recordId, opts.company);
+      });
+      const insBtn = summaryEl.querySelector("#btnInsuranceDeep");
+      if (insBtn && recordId) {
+        fetch(`/api/bridge/insurance/deep-link?record_id=${encodeURIComponent(recordId)}`)
+          .then(r => r.json())
+          .then(j => { if (j.url) insBtn.href = j.url; });
+      }
+    }
+    if (detailEl) {
+      const roll = tenant.group_roll_up || {};
+      detailEl.innerHTML = `
+        <div class="platform-grid">
+          <div class="platform-card"><h4>规则评估</h4><p>${this.escapeHtml((r.methodology || []).join(" · "))}</p><p class="muted">${(r.api || []).map(a => this.escapeHtml(a)).join("<br>")}</p></div>
+          <div class="platform-card"><h4>量化 API</h4><ul>${(qn.endpoints || []).map(e => `<li><code>${this.escapeHtml(e.method)} ${this.escapeHtml(e.path)}</code> — ${this.escapeHtml(e.desc)}</li>`).join("")}</ul>
+            <p class="muted">仪表盘「量化分析」区块已默认展开。</p></div>
+          <div class="platform-card"><h4>外部证据</h4><p>${this.escapeHtml(ext.note || ext.provider || "—")}</p><p class="muted">录入页可「查询外部风险」写入表单。</p></div>
+          <div class="platform-card"><h4>RiskOS3</h4><p>${r3.reachable ? "已连接 " + this.escapeHtml(r3.base_url || "") : this.escapeHtml(r3.health?.error || "未连接")}</p></div>
+          <div class="platform-card"><h4>保险 28 险种</h4><p>映射覆盖 ${ins.mapping?.catalog_coverage_pct ?? "—"}% · ${this.escapeHtml(ins.public_url || "")}</p></div>
+          <div class="platform-card"><h4>租户 / 集团汇总</h4><p>当前租户 <strong>${this.escapeHtml(tenant.current || "—")}</strong> · 主体 ${roll?.enterprise_count ?? "—"} 家</p></div>
+        </div>`;
+    }
+    await this.loadGovernancePanel();
+    if (recordId) this.loadRiskFinancingPanel(recordId, opts.company);
+  },
+
+  async loadGovernancePanel() {
+    const el = document.getElementById("platformGovernanceBody");
+    if (!el) return;
+    try {
+      const resp = await fetch("/api/governance/audit-log?limit=15");
+      if (resp.status === 401) {
+        el.innerHTML = "<p class=\"gap-summary\">登录后可查看模型版本与监管留痕。</p>";
+        return;
+      }
+      const json = await resp.json();
+      const reg = json.model_registry || {};
+      const active = (reg.models || []).find(m => m.id === reg.active_model_id) || {};
+      const rows = (json.entries || []).slice(0, 8).map(e =>
+        `<tr><td>${this.escapeHtml((e.at || "").slice(0, 19))}</td><td>${this.escapeHtml(e.action)}</td><td>${this.escapeHtml(e.entity_id || "")}</td></tr>`
+      ).join("");
+      el.innerHTML = `
+        <p class="gap-summary"><strong>生效模型：</strong>${this.escapeHtml(active.label || reg.active_model_id || "—")} · 批准 ${this.escapeHtml(active.approved_at || "—")}</p>
+        <p class="gap-summary muted">${this.escapeHtml(active.regulatory_note || "")}</p>
+        <table class="dim-table"><thead><tr><th>时间</th><th>动作</th><th>对象</th></tr></thead><tbody>${rows || "<tr><td colspan=3>暂无留痕</td></tr>"}</tbody></table>`;
+    } catch (e) {
+      el.innerHTML = `<p class="gap-summary">${this.escapeHtml(e.message)}</p>`;
+    }
+  },
+
+  async loadRiskFinancingPanel(recordId, company) {
+    const wrap = document.getElementById("platformFinancingPanel");
+    const body = document.getElementById("platformFinancingBody");
+    if (!wrap || !body || !recordId) return;
+    const riskId = `${recordId}__financial`;
+    try {
+      const resp = await fetch(`/api/risks/${encodeURIComponent(riskId)}/risk-financing-strategies`);
+      if (resp.status === 401) {
+        body.innerHTML = "<p class=\"gap-summary\">登录后加载 WO-05 风险融资策略比较。</p>";
+        wrap.style.display = "block";
+        return;
+      }
+      const json = await resp.json();
+      const strategies = json.strategies || [];
+      body.innerHTML = `<p class="gap-summary">${this.escapeHtml(json.disclaimer || "")}</p>
+        <table class="dim-table"><thead><tr><th>策略</th><th>适用性</th><th>要点</th></tr></thead>
+        <tbody>${strategies.map(s => `<tr><td>${this.escapeHtml(s.strategy_id)}</td><td>${this.escapeHtml(s.applicability_status)}</td><td>${this.escapeHtml((s.rationale || []).join("；"))}</td></tr>`).join("")}</tbody></table>`;
+      wrap.style.display = "block";
+    } catch (e) {
+      body.innerHTML = `<p class="gap-summary">${this.escapeHtml(e.message)}</p>`;
+      wrap.style.display = "block";
+    }
+  },
+
+  renderEmergingRisks(container, pkg) {
+    if (!container) return;
+    if (!pkg || pkg.error) {
+      container.innerHTML = `<p class="gap-summary">${pkg?.error ? this.escapeHtml(pkg.error) : "暂无地缘/气候评估包，请完成一次评估。"}</p>`;
+      return;
+    }
+    const geo = pkg.geopolitical || {};
+    const phys = pkg.climate_physical || {};
+    const trans = pkg.climate_transition || {};
+    const reg = (pkg.suggested_register_items || []).map(r =>
+      `<li><span class="badge badge-info">${this.escapeHtml(r.priority)}</span> ${this.escapeHtml(r.title)} <small>(${this.escapeHtml(r.owner)})</small></li>`
+    ).join("");
+    container.innerHTML = `
+      <div class="analytics-grid">
+        <div class="analytics-item"><div class="lbl">地缘综合</div><div class="val">${geo.score ?? "—"}</div><div class="sub">${this.escapeHtml(geo.level || "")}</div></div>
+        <div class="analytics-item"><div class="lbl">气候物理</div><div class="val">${phys.score ?? "—"}</div><div class="sub">${this.escapeHtml((phys.hazards || []).join(" · "))}</div></div>
+        <div class="analytics-item"><div class="lbl">气候转型</div><div class="val">${trans.score ?? "—"}</div><div class="sub">${this.escapeHtml(trans.level || "")}</div></div>
+        <div class="analytics-item"><div class="lbl">综合</div><div class="val">${pkg.combined_score ?? "—"}</div><div class="sub">${this.escapeHtml(pkg.combined_level || "")}</div></div>
+      </div>
+      <p class="gap-summary"><strong>地缘驱动：</strong>${this.escapeHtml((geo.drivers || []).join("；") || "—")}</p>
+      <p class="gap-summary"><strong>气候驱动：</strong>${this.escapeHtml((phys.drivers || []).join("；") || "—")}</p>
+      <p class="gap-summary muted">${this.escapeHtml(pkg.operational_note || "")} · ${this.escapeHtml((pkg.standards || []).join(" · "))}</p>
+      <h4 style="margin-top:12px;font-size:14px;">建议纳入风险登记册</h4>
+      <ul class="risk-list">${reg || "<li>—</li>"}</ul>`;
+  },
+
+  async initTenantSelector(selectId = "tenantSelect") {
+    const sel = document.getElementById(selectId);
+    if (!sel) return;
+    try {
+      const resp = await fetch("/api/platform/tenant");
+      const json = await resp.json();
+      sel.innerHTML = (json.tenants || []).map(t =>
+        `<option value="${this.escapeHtml(t.id)}" ${t.id === json.tenant_id ? "selected" : ""}>${this.escapeHtml(t.label)}</option>`
+      ).join("");
+      sel.onchange = async () => {
+        await fetch("/api/platform/tenant", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ tenant_id: sel.value }),
+        });
+        this.toast("已切换租户", "success");
+      };
+    } catch (_) {}
   },
 };
 window.ERM = ERM;

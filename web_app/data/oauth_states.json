@@ -52,5 +52,17 @@
     "company_name": "test",
     "redirect_uri": "http://127.0.0.1:8088/api/integrations/oauth/callback",
     "created_at": "2026-08-05T07:52:45.305172"
+  },
+  "c9aFvHtMFpj5-GGu9Y7GiA": {
+    "provider_id": "generic",
+    "company_name": "test",
+    "redirect_uri": "http://127.0.0.1:8091/api/integrations/oauth/callback",
+    "created_at": "2026-09-17T14:55:03.903401"
+  },
+  "DtxRhi2jgIaqpGHwp7txNg": {
+    "provider_id": "generic",
+    "company_name": "test",
+    "redirect_uri": "http://127.0.0.1:8091/api/integrations/oauth/callback",
+    "created_at": "2026-09-17T14:58:36.803366"
   }
 }

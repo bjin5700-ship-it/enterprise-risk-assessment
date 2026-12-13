@@ -10,16 +10,17 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
   <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/common.css') }}?v=erm-clean-20260917">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/erm-design-tokens.css') }}?v=erm-worldclass-20261016">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/common.css') }}?v=erm-worldclass-20261016">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/erm-ui-pages.css') }}?v=erm-worldclass-20261016">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/erm-theme-ciri-neutral.css') }}?v=erm-worldclass-20261016">
   {% block head_extra %}{% endblock %}
 </head>
-<body>
+<body class="{% block body_class %}{% endblock %}">
   <div class="sidebar">
     <div class="logo">
-      <div class="brand-mark">风</div>
       <h1>企业风险动态评估系统</h1>
-      <p>Enterprise Risk Dynamic Assessment</p>
-      <span class="brand-tag">中金国际 · 哨兵体系</span>
+      <p class="logo-byline">CIRI · Sentinel</p>
     </div>
     <nav>
       <a href="{{ erm_base }}/" class="{% if active_nav == 'dashboard' %}active{% endif %}"><i class="fas fa-chart-pie"></i> 仪表盘</a>
@@ -28,7 +29,9 @@
       <a href="{{ erm_base }}/solution" class="{% if active_nav == 'solution' %}active{% endif %}"><i class="fas fa-lightbulb"></i> 解决方案</a>
     </nav>
     <div class="history-panel no-print">
-      <label><i class="fas fa-archive"></i> 评估档案</label>
+      <label><i class="fas fa-building"></i> 租户</label>
+      <select id="tenantSelect" title="集团汇总范围"><option value="">— 加载租户 —</option></select>
+      <label style="margin-top:10px;"><i class="fas fa-archive"></i> 评估档案</label>
       <select id="globalHistorySelect"><option value="">— 加载历史评估 —</option></select>
       <button type="button" class="btn-sidebar" id="btnDownloadTemplate"><i class="fas fa-download"></i> 下载空白模板</button>
     </div>
@@ -69,7 +72,7 @@
   </div>
 
   <script>window.ERM_BASE = "{{ erm_base }}";</script>
-  <script src="{{ url_for('static', filename='js/common.js') }}?v=erm-clean-20260917"></script>
+  <script src="{{ url_for('static', filename='js/common.js') }}?v=erm-worldclass-20261016"></script>
   {% block scripts %}{% endblock %}
   <script>
     (function () {
@@ -82,6 +85,7 @@
       ERM.initNotificationCenter();
       ERM.registerServiceWorker();
       ERM.refreshAuthUi();
+      ERM.initTenantSelector("tenantSelect");
       ERM.initHistorySidebar("globalHistorySelect", (assessment) => {
         if (location.pathname === "/" || location.pathname === "") location.reload();
         else if (location.pathname.includes("report") || location.pathname.includes("solution")) location.reload();

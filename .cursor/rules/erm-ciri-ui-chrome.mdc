@@ -1,0 +1,33 @@
+---
+description: CIRI 中性界面规范（ERM 及同源 Sentinel 产品页）
+globs: web_app/**/*
+alwaysApply: false
+---
+
+# CIRI 界面修改与优化
+
+## 品牌与文案
+- 对外品牌统一 **CIRI · Sentinel**，禁止「中金国际」及旧演示品牌。
+- 侧栏：系统中文名 + 一行灰色 `logo-byline`，**不要**「风」图标、胶囊标签、Batch 调试条、多余英文副标题。
+
+## 色彩与强调
+- 页面 chrome（按钮、侧栏、卡片、提示条、页头）用 **中性灰/墨**（`--erm-accent: #111827`），**禁止**品牌绿铺 UI。
+- **图表与风险等级**保留语义色（`LEVEL_COLORS`、`--erm-chart-*`、badge-low/medium/high），仅用于图形与等级，不用于导航/边框装饰。
+
+## 禁止「括号式」左侧强调条
+- 不用 `border-left: 3px/4px` + 大圆角卡片模拟竖括号。
+- `page-intro`：仅标题+副标题，无渐变底、无粗左边线。
+- `.notice-*`、`.phase-card`、`.compare-card`、报告 `h2`：统一细边框或底部分隔线，不用左侧色条。
+
+## 文件与缓存
+- 令牌：`erm-design-tokens.css` → `common.css` → `erm-ui-pages.css` → `erm-theme-ciri-neutral.css`（最后加载）。
+- 改静态资源后 bump `base.html` 的 `?v=erm-ciri-YYYYMMDDx`；生产 **Ctrl+F5** 验收。
+- 部署：`scp` → `/opt/enterprise-risk-assessment` → `systemctl restart erm-assessment`。
+
+## 平台能力可见性
+- 规则/量化/外部证据/RiskOS3/保险桥必须在仪表盘有 **platformHub** 常驻区（`ERM.renderPlatformHub`），不可只藏在折叠块或无数据时不渲染。
+- 新集成先接 `/api/platform/capabilities`，再补按钮与文档。
+
+## 改动边界
+- 不改 API 路径、表单 `id`、RBAC 与业务块逻辑；不大段 inline style。
+- 新页面对照 `docs/ui/UI_QUALITY_CHECKLIST.md`；详见 `erm-universal-ui.mdc` 与 `docs/ui/UNIVERSAL_DESIGN_SYSTEM.md`.

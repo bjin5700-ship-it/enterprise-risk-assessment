@@ -1,0 +1,57 @@
+/**
+ * ERM Design Tokens — CIRI neutral UI + chart palette (charts only use --erm-chart-*)
+ */
+:root {
+  /* Spacing scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* Layout */
+  --erm-sidebar-w: 220px;
+  --erm-header-h: 56px;
+  --erm-content-max: 1440px;
+
+  /* Motion */
+  --erm-ease: 150ms ease;
+
+  /* Focus */
+  --erm-focus-ring: 0 0 0 3px rgba(17, 24, 39, 0.12);
+
+  /* Typography scale */
+  --erm-text-page-title: 1.875rem;
+  --erm-text-section: 1.0625rem;
+  --erm-text-body: 0.875rem;
+  --erm-text-caption: 0.8125rem;
+
+  /* UI chrome (neutral) */
+  --erm-accent: #111827;
+  --erm-accent-soft: rgba(17, 24, 39, 0.06);
+  --erm-accent-light: rgba(17, 24, 39, 0.14);
+  --erm-bg: #f9fafb;
+  --erm-card: #ffffff;
+  --erm-border: #e5e7eb;
+  --erm-text-bright: #111827;
+  --erm-text: #374151;
+  --erm-text-muted: #6b7280;
+  --erm-text-dim: #9ca3af;
+  --erm-success: #374151;
+  --erm-warn: #d97706;
+  --erm-danger: #ef4444;
+  --erm-info: #2563eb;
+  --erm-radius: 8px;
+  --erm-radius-lg: 12px;
+  --erm-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --erm-shadow-md: 0 1px 3px rgba(15, 23, 42, 0.06);
+  --erm-gradient: linear-gradient(135deg, #374151 0%, #111827 100%);
+  --erm-table-head: #111827;
+
+  /* Charts / risk level semantics only */
+  --erm-chart-green: #16a34a;
+  --erm-chart-amber: #f59e0b;
+  --erm-chart-red: #ef4444;
+}

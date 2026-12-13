@@ -832,6 +832,26 @@ def add_history_record(assessment: dict, note: str = "") -> dict:
         "form_stats": (assessment or {}).get("form_stats"),
         "assessment": assessment,
     }
+    try:
+        from erm_auth import is_demo_record
+
+        record["record_class"] = "demo" if is_demo_record(record) else "production"
+    except Exception:
+        record["record_class"] = "production"
+    try:
+        from flask import has_request_context, session as flask_session
+        from erm_platform_hub import enrich_history_metadata, tenant_from_session
+        from erm_auth import current_user
+
+        if has_request_context():
+            user = current_user()
+            record = enrich_history_metadata(
+                record,
+                tenant_from_session(flask_session),
+                actor=(user.username if user else ""),
+            )
+    except Exception:
+        pass
     return upsert_assessment(record)
 
 

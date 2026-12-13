@@ -1,6 +1,6 @@
-﻿{% extends "base.html" %}
+{% extends "base.html" %}
 {% block title %}评估报告 - 企业风险动态评估系统{% endblock %}
-{% block header_title %}<i class="fas fa-file-alt"></i> 风险评估报告{% endblock %}
+{% block header_title %}风险评估报告{% endblock %}
 {% block header_actions %}
 <div class="no-print" id="exportActions" style="display:none;gap:6px;flex-wrap:wrap;">
   <button class="btn btn-outline btn-sm" onclick="window.print()"><i class="fas fa-print"></i> 打印</button>
@@ -11,15 +11,22 @@
   <button class="btn btn-outline btn-sm" data-export="json"><i class="fas fa-database"></i> JSON</button>
 </div>
 {% endblock %}
-{% block content_class %}content-narrow{% endblock %}
+{% block content_class %}content-narrow content-page-report{% endblock %}
 
 {% block content %}
+<div class="page-intro no-print">
+  <h1 class="page-title">顾问级评估报告</h1>
+  <p class="page-subtitle">ISO 31000 · COSO · TCFD 对齐 · 支持打印与 Word / PDF / HTML 导出</p>
+</div>
+<div class="page-toolbar no-print" id="reportToolbarHint">
+  <span class="page-toolbar__hint">加载演示档案或完成评估后，右上角出现导出按钮</span>
+</div>
 <div class="empty-state" id="emptyState">
   <i class="fas fa-file-alt"></i>
   <p>暂无评估数据，请先录入企业风险信息，或在左侧加载带「演示」标记的档案</p>
   <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px;">
     <button type="button" class="btn" id="btnLoadDemoMfg"><i class="fas fa-industry"></i> 加载制造业演示（18章完整报告）</button>
-    <button type="button" class="btn btn-outline" id="btnLoadDemoChem" style="background:#fff;color:#0d9488;border:1px solid #0d9488;"><i class="fas fa-flask"></i> 加载化工演示</button>
+    <button type="button" class="btn btn-outline" id="btnLoadDemoChem"><i class="fas fa-flask"></i> 加载化工演示</button>
     <a href="{{ erm_base }}/data-entry" class="btn btn-outline" style="background:#fff;color:#1e3a5f;border:1px solid #1e3a5f;"><i class="fas fa-edit"></i> 前往数据录入</a>
   </div>
 </div>

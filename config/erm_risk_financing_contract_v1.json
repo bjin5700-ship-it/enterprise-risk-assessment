@@ -1,0 +1,42 @@
+{
+  "contract_version": "phase2-risk-financing-input-v1",
+  "extends": "phase1-v1",
+  "purpose": "风险融资与保险转移决策的只读输入包；非报价、非承保",
+  "required_core_fields": [
+    "enterprise_id",
+    "risk_id",
+    "assessment_id",
+    "risk_dimension",
+    "inherent_risk",
+    "control_effectiveness",
+    "residual_risk",
+    "evidence_refs",
+    "assessment_timestamp",
+    "rule_version",
+    "record_class",
+    "assessment_status",
+    "source"
+  ],
+  "optional_financing_fields": [
+    "gross_loss_estimate",
+    "loss_frequency",
+    "retention_appetite",
+    "control_cost",
+    "existing_insurance",
+    "exposure_horizon",
+    "data_confidence"
+  ],
+  "qualified_value_shape": {
+    "fields": ["value", "unit", "currency", "time_horizon", "method", "loss_type", "source", "as_of", "quality"],
+    "quality_allowed": ["verified", "reported", "estimated", "unknown", "insufficient_data", "not_applicable"],
+    "default_quality": "unknown"
+  },
+  "loss_type_allowed": ["historical", "scenario", "statistical_expected", "unknown"],
+  "missing_value_policy": {
+    "default": null,
+    "never_default_loss_to_zero": true,
+    "never_equate_inherent_score_to_loss": true,
+    "unverified_insurance_params": "must_be_null"
+  },
+  "phase1_carryover_note": "Phase1 评分 1–4 为相对风险强度，不得直接当作货币损失。"
+}

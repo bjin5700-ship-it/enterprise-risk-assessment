@@ -1,22 +1,28 @@
-﻿{% extends "base.html" %}
+{% extends "base.html" %}
 {% block title %}数据录入 - 企业风险动态评估系统{% endblock %}
-{% block header_title %}<i class="fas fa-edit"></i> 风险数据录入{% endblock %}
+{% block content_class %}content-page-entry{% endblock %}
+{% block header_title %}风险数据录入{% endblock %}
 {% block header_actions %}
 <span class="autosave-hint no-print" id="autosaveHint"></span>
 {% endblock %}
 
 {% block content %}
-<div class="notice notice-info">
-  <i class="fas fa-info-circle"></i>
-  支持 <strong>Excel 导入</strong>、自动保存、实时预览。<kbd>Ctrl+S</kbd> 保存草稿，<kbd>Ctrl+Enter</kbd> 运行评估。
+<div class="page-intro no-print">
+  <h1 class="page-title">企业风险数据采集</h1>
+  <p class="page-subtitle">21 工作表结构化录入 · Excel / 证据包 · 评估前诚实性门禁</p>
 </div>
-<div class="notice notice-success no-print" style="font-size:12px;line-height:1.6;">
-  <strong>国际评估方法论（已启用）</strong>：
-  ISO 31000 风险管理 · COSO ERM 2017 · TCFD 气候披露 · ISO 31010 量化技术（5×5 矩阵 / 蒙特卡洛 / 贝叶斯 / Morris 敏感性）· 诚实性门禁（空表禁评）· 外部司法/信用证据层。
+
+<div class="notice-stack no-print">
+  <div class="notice notice-info">
+    支持 <strong>Excel 导入</strong>、自动保存、实时预览。<kbd>Ctrl+S</kbd> 保存草稿，<kbd>Ctrl+Enter</kbd> 运行评估。
+  </div>
+  <div class="notice notice-neutral">
+    <strong>方法论</strong>：ISO 31000 · COSO ERM 2017 · TCFD · ISO 31010（矩阵 / 蒙特卡洛 / 敏感性）· 外部司法/信用证据层（不自动覆盖表单）。
+  </div>
 </div>
 
 <!-- Excel 导入区 -->
-<div class="card no-print" style="padding:16px;">
+<div class="card card-panel no-print">
   <div class="toolbar-row">
     <div class="upload-zone" id="uploadZone" style="flex:1;margin:0;">
       <i class="fas fa-file-excel"></i>
@@ -35,19 +41,41 @@
 </div>
 
 <!-- Phase D: 外部数据同步 -->
-<div class="card no-print integration-panel" style="padding:16px;">
-  <h3 style="font-size:15px;margin-bottom:8px;"><i class="fas fa-plug"></i> 外部数据同步（ERP / 财务 API / CSV）</h3>
-  <p style="font-size:12px;color:#666;margin-bottom:10px;">粘贴 CSV（metric,value）或 JSON 财务指标，自动映射至表单字段后刷新评估。</p>
+<div class="card card-panel no-print integration-panel">
+  <h3 class="ui-section-title"><i class="fas fa-plug"></i> 外部数据同步</h3>
+  <p class="ui-section-desc">粘贴 CSV（metric,value）或 JSON 财务指标，映射至表单字段后刷新评估（不绕过诚实性门禁）。</p>
   <textarea id="integrationPayload" placeholder="资产负债率,72&#10;流动比率,1.35&#10;净利率,5.2"></textarea>
   <div class="toolbar-row" style="margin-top:8px;">
     <button class="btn btn-outline btn-sm" id="btnSyncCsv"><i class="fas fa-file-csv"></i> CSV 同步</button>
     <button class="btn btn-outline btn-sm" id="btnSyncJson"><i class="fas fa-code"></i> JSON 同步</button>
     <button class="btn btn-outline btn-sm" id="btnMonitorSnapshot"><i class="fas fa-heartbeat"></i> 实时快照</button>
   </div>
-  <div id="integrationResult" style="font-size:12px;color:#666;margin-top:8px;"></div>
+  <div id="integrationResult" class="ui-section-desc" style="margin-top:8px;"></div>
 
-  <div class="schedule-panel admin-only">
-    <h4 style="font-size:14px;margin-bottom:6px;"><i class="fas fa-clock"></i> 多企业并行定时同步</h4>
+  <div id="evidenceSuggest" class="card no-print" style="display:none;padding:16px;margin-top:12px;">
+    <h3 class="ui-section-title"><i class="fas fa-check-double"></i> 证据抽取候选（需勾选后写入）</h3>
+    <p class="ui-section-desc">来自 PDF/Word/OCR 或外部信用/司法接口的字段不会自动覆盖表单，请确认后再应用。外部命中不直接改规则分。</p>
+    <div id="evidenceSuggestList"></div>
+    <div class="toolbar-row" style="margin-top:8px;">
+      <button class="btn btn-primary btn-sm" id="btnApplyEvidence" type="button">写入已勾选字段</button>
+      <button class="btn btn-outline btn-sm" id="btnDismissEvidence" type="button">忽略</button>
+    </div>
+  </div>
+
+  <div class="schedule-panel" id="externalRiskPanel">
+    <h4 class="ui-section-title" style="font-size:14px;"><i class="fas fa-gavel"></i> 信用 / 司法外部证据</h4>
+    <p class="ui-section-desc">按统一社会信用代码查询诉讼、失信、处罚、经营异常。无 API 密钥时跳过并标明未接外部源；演示企业可加载样例。</p>
+    <div class="toolbar-row">
+      <button class="btn btn-outline btn-sm" id="btnLookupExternal" type="button"><i class="fas fa-search"></i> 按信用代码查询</button>
+    </div>
+    <div id="externalRiskStatus" class="ui-section-desc" style="margin-top:8px;"></div>
+  </div>
+
+  <details class="ui-collapse admin-only">
+    <summary>高级集成与推送（管理员）</summary>
+    <div class="ui-collapse__body">
+  <div class="schedule-panel">
+    <h4 class="ui-section-title" style="font-size:14px;"><i class="fas fa-clock"></i> 多企业并行定时同步</h4>
     <p style="font-size:12px;color:#666;margin-bottom:8px;">支持多企业任务并行（ThreadPool），每任务独立数据源与间隔。OAuth ERP 授权后可选择 oauth_erp 数据源。</p>
     <div class="schedule-grid">
       <div><label><input type="checkbox" id="schedGlobalEnabled"> 全局启用调度</label></div>
@@ -84,26 +112,7 @@
     <div class="schedule-status" id="schedStatus">加载配置中…</div>
   </div>
 
-  <div id="evidenceSuggest" class="card no-print" style="display:none;padding:16px;margin-top:12px;">
-    <h3 style="font-size:15px;margin-bottom:8px;"><i class="fas fa-check-double"></i> 证据抽取候选（需勾选后写入）</h3>
-    <p style="font-size:12px;color:#666;margin-bottom:8px;">来自 PDF/Word/OCR 或外部信用/司法接口的字段不会自动覆盖表单，请确认后再应用。外部命中不直接改规则分。</p>
-    <div id="evidenceSuggestList"></div>
-    <div class="toolbar-row" style="margin-top:8px;">
-      <button class="btn btn-primary btn-sm" id="btnApplyEvidence" type="button">写入已勾选字段</button>
-      <button class="btn btn-outline btn-sm" id="btnDismissEvidence" type="button">忽略</button>
-    </div>
-  </div>
-
-  <div class="schedule-panel" id="externalRiskPanel">
-    <h4 style="font-size:14px;margin-bottom:6px;"><i class="fas fa-gavel"></i> 信用 / 司法外部证据</h4>
-    <p style="font-size:12px;color:#666;margin-bottom:8px;">按统一社会信用代码查询诉讼、失信、处罚、经营异常。无 API 密钥时跳过并标明未接外部源；演示企业可加载样例。</p>
-    <div class="toolbar-row">
-      <button class="btn btn-outline btn-sm" id="btnLookupExternal" type="button"><i class="fas fa-search"></i> 按信用代码查询</button>
-    </div>
-    <div id="externalRiskStatus" style="font-size:12px;color:#666;margin-top:8px;"></div>
-  </div>
-
-  <div class="schedule-panel admin-only">
+  <div class="schedule-panel">
     <h4 style="font-size:14px;margin-bottom:6px;"><i class="fas fa-key"></i> ERP OAuth</h4>
     <p style="font-size:12px;color:#666;margin-bottom:8px;">Client Secret 只从环境变量读取（<code>ERM_OAUTH_*_SECRET</code>），页面不再填写密钥。可保存 Client ID 与数据 URL。</p>
     <div id="oauthProviderList"></div>
@@ -149,15 +158,17 @@
     </div>
     <button class="btn btn-outline btn-sm" id="btnNotifyConfigSave" style="margin-top:8px;"><i class="fas fa-save"></i> 保存推送配置</button>
   </div>
+    </div>
+  </details>
 </div>
 
 <div class="entry-hero no-print">
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-    <strong style="font-size:16px;">填写进度</strong>
-    <span id="progressText" style="font-size:13px;opacity:0.9;">0 / 0 字段</span>
+  <div class="entry-hero__head">
+    <span class="entry-hero__title">填写进度</span>
+    <span class="entry-hero__stat" id="progressText">0 / 0 字段</span>
   </div>
-  <div class="progress-bar"><div class="fill" id="progressFill" style="width:0%;background:linear-gradient(90deg,#6BCB77,#FFD93D);"></div></div>
-  <div id="kpiTrendHint" class="notice notice-info" style="display:none;margin-top:10px;font-size:12px;padding:8px 12px;"></div>
+  <div class="progress-bar"><div class="fill" id="progressFill" style="width:0%;"></div></div>
+  <div id="kpiTrendHint" class="notice notice-info" style="display:none;"></div>
 </div>
 
 <div class="entry-toolbar">
@@ -560,10 +571,10 @@ function updateProgress() {
   let total = 0, filled = 0;
   sheetNames.forEach(n => { const s = getSheetFillStats(n); total += s.total; filled += s.filled; });
   const pct = total ? Math.round(filled / total * 100) : 0;
-  document.getElementById("progressText").textContent = `${filled} / ${total}（${pct}%）`;
+  document.getElementById("progressText").textContent = `${filled} / ${total} · ${pct}%`;
   const fill = document.getElementById("progressFill");
   fill.style.width = pct + "%";
-  fill.style.background = pct >= 80 ? "#6BCB77" : pct >= 40 ? "#FFD93D" : "#2d6a9f";
+  fill.style.background = pct >= 80 ? "#374151" : pct >= 40 ? "#FFD93D" : "#64748b";
 }
 
 function schedulePreview() { clearTimeout(previewTimer); previewTimer = setTimeout(runPreview, 1500); }
@@ -598,7 +609,7 @@ async function submitAssessment() {
       if (sel && result.history_id) sel.value = result.history_id;
     });
     btn.innerHTML = '<i class="fas fa-check"></i> 完成';
-    btn.style.background = "#6BCB77";
+    btn.style.background = "#374151";
     ERM.toast("评估完成并已存入档案", "success");
     ERM.pushBrowserNotifications(result.alerts, result.company_name);
     ERM.refreshNotificationBadge();

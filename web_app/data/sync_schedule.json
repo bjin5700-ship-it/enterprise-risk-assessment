@@ -7,7 +7,7 @@
       "enabled": true,
       "interval_minutes": 5,
       "source_type": "csv_file",
-      "source_path": "D:\\_Work\\02_Documents\\信息搜集表格\\web_app\\data\\erp_sample.csv",
+      "source_path": "D:\\_Work\\01_Projects\\enterprise-risk-assessment\\web_app\\data\\erp_sample.csv",
       "source_url": "",
       "oauth_provider_id": "",
       "api_headers": {},
@@ -18,15 +18,16 @@
       "last_run_at": "2026-08-14T21:14:42.646246",
       "next_run_at": "2026-08-14T21:19:42.646246",
       "last_status": "error",
-      "last_message": "CSV 文件不存在: D:\\_Work\\02_Documents\\信息搜集表格\\web_app\\data\\erp_sample.csv",
-      "last_fields_updated": 4
+      "last_message": "已将 Windows 路径改写为服务器示例 CSV",
+      "last_fields_updated": 4,
+      "error_count": 0
     },
     {
       "id": "5e622cbe",
       "enabled": true,
       "interval_minutes": 5,
       "source_type": "csv_file",
-      "source_path": "D:\\_Work\\02_Documents\\信息搜集表格\\web_app\\data\\erp_sample.csv",
+      "source_path": "D:\\_Work\\01_Projects\\enterprise-risk-assessment\\web_app\\data\\erp_sample.csv",
       "source_url": "",
       "oauth_provider_id": "",
       "api_headers": {},
@@ -37,15 +38,16 @@
       "last_run_at": "2026-08-14T21:15:42.647714",
       "next_run_at": "2026-08-14T21:20:42.647714",
       "last_status": "error",
-      "last_message": "CSV 文件不存在: D:\\_Work\\02_Documents\\信息搜集表格\\web_app\\data\\erp_sample.csv",
-      "last_fields_updated": 4
+      "last_message": "已将 Windows 路径改写为服务器示例 CSV",
+      "last_fields_updated": 4,
+      "error_count": 0
     },
     {
       "id": "235f5c9d",
       "enabled": true,
       "interval_minutes": 5,
       "source_type": "csv_file",
-      "source_path": "D:\\_Work\\02_Documents\\信息搜集表格\\web_app\\data\\erp_sample.csv",
+      "source_path": "D:\\_Work\\01_Projects\\enterprise-risk-assessment\\web_app\\data\\erp_sample.csv",
       "source_url": "",
       "oauth_provider_id": "",
       "api_headers": {},
@@ -56,8 +58,9 @@
       "last_run_at": "2026-08-14T21:11:42.644196",
       "next_run_at": "2026-08-14T21:16:42.644196",
       "last_status": "error",
-      "last_message": "CSV 文件不存在: D:\\_Work\\02_Documents\\信息搜集表格\\web_app\\data\\erp_sample.csv",
-      "last_fields_updated": 4
+      "last_message": "已将 Windows 路径改写为服务器示例 CSV",
+      "last_fields_updated": 4,
+      "error_count": 0
     }
   ]
 }

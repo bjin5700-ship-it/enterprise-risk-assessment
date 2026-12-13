@@ -1,0 +1,34 @@
+{
+  "contract_version": "v1",
+  "systems": {
+    "erm_8091": {
+      "service": "enterprise-risk-assessment",
+      "assessment_id_field": "id",
+      "enterprise_name_field": "company_name",
+      "assessed_at_field": "assessed_at",
+      "overall_score_field": "overall_score",
+      "dimension_path": "assessment.dimensions",
+      "demo_flag_field": "record_class",
+      "demo_values": ["demo"]
+    },
+    "riskos3_8030": {
+      "service": "enterprise-rm-v3",
+      "enterprise_id_field": "id",
+      "enterprise_name_field": "name",
+      "assessment_list_path": "/api/v1/enterprises/{enterprise_id}/assessments",
+      "assessment_id_field": "id",
+      "sync_mode": "read_only_adapter",
+      "write_allowed": false
+    }
+  },
+  "field_map": [
+    {"canonical": "enterprise_name", "erm_8091": "company_name", "riskos3_8030": "name", "required": true},
+    {"canonical": "assessment_id", "erm_8091": "id", "riskos3_8030": "id", "required": false},
+    {"canonical": "assessed_at", "erm_8091": "assessed_at", "riskos3_8030": "created_at", "required": false},
+    {"canonical": "overall_score", "erm_8091": "overall_score", "riskos3_8030": "residual_score", "required": false},
+    {"canonical": "record_class", "erm_8091": "record_class", "riskos3_8030": null, "required": false},
+    {"canonical": "mapping_version", "erm_8091": null, "riskos3_8030": null, "required": true, "default": "v1"}
+  ],
+  "unknown_field_policy": "preserve_in_extensions",
+  "version_conflict_policy": "return_requires_review"
+}

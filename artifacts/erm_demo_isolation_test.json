@@ -1,0 +1,6 @@
+{
+  "demo_isolation": "test_erm_demo_isolation.py",
+  "transfer_boundaries": "test_erm_transfer_api_boundaries.py",
+  "riskos3_contract": "test_erm_riskos3_contract.py",
+  "pytest_exit": 0
+}

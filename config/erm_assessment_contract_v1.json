@@ -1,0 +1,29 @@
+{
+  "contract_version": "phase1-v1",
+  "score_scale": {
+    "engine": "risk_engine",
+    "typical_range": [1.0, 4.0],
+    "note": "非 0-100；不得将 unknown 映射为 0"
+  },
+  "required_fields": [
+    "enterprise_name",
+    "risk_id",
+    "assessment_id",
+    "risk_dimension",
+    "inherent_risk",
+    "control_effectiveness",
+    "residual_risk",
+    "assessment_timestamp",
+    "rule_version",
+    "source",
+    "record_class",
+    "evidence_refs",
+    "assessment_status"
+  ],
+  "missing_value_policy": {
+    "unknown": null,
+    "zero_is_valid_only_when": "explicitly_reported_in_source",
+    "default_on_missing": "insufficient_data"
+  },
+  "rule_version_default": "risk_engine-sheet_scorers-v1"
+}

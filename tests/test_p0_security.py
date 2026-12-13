@@ -43,6 +43,16 @@ def test_rate_limit_blocks_after_max():
     assert retry > 0
 
 
+def test_safe_next_rejects_open_redirect():
+    sys.path.insert(0, str(ROOT / "web_app"))
+    from app import _safe_next
+
+    assert _safe_next("/data-entry") == "/data-entry"
+    assert _safe_next("//evil.example/phish") == "/"
+    assert _safe_next("https://evil.example") == "/"
+    assert _safe_next("/report?x=1") == "/report?x=1"
+
+
 def test_users_file_has_no_plain_password():
     import json
 

@@ -46,6 +46,8 @@ SENSITIVE_RULES = (
 PUBLIC_GET_EXACT = frozenset({
     "/", "/report", "/login",
     "/ping", "/health", "/api/health",
+    "/api/platform/capabilities",
+    "/api/bridge/riskos3/status",
     "/api/engines", "/api/auth/me", "/api/validate/uscc",
     "/api/notifications",
     "/api/integrations/oauth/callback",
@@ -57,6 +59,7 @@ PUBLIC_GET_PREFIXES = (
     "/static/",
     "/api/history",
     "/api/external-risk",
+    "/api/phase1/closure",
 )
 PUBLIC_POST_PREFIXES = ("/api/auth/login", "/api/auth/logout", "/api/auth/session")
 ADMIN_PREFIXES = (

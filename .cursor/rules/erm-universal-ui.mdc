@@ -1,0 +1,15 @@
+---
+description: ERM Universal UI — design tokens, spacing, and page patterns
+globs: web_app/**/*
+alwaysApply: false
+---
+
+# Universal UI（ERM）
+
+- 设计令牌：`web_app/static/css/erm-design-tokens.css`（4px spacing）
+- 页面扩展：`erm-ui-pages.css`；全局：`common.css`；CIRI 主题：`erm-theme-ciri-neutral.css`
+- 文档：`docs/ui/UNIVERSAL_DESIGN_SYSTEM.md`、`UI_QUALITY_CHECKLIST.md`、`UI_MIGRATION_PLAN.md`
+- 品牌与扁平 chrome：**必读** `erm-ciri-ui-chrome.mdc`
+- 禁止：未改 API/id；禁止为美观删除 RBAC/业务块；禁止未 bump 缓存就上生产
+- 录入页：高密度 + `ui-collapse`；登录：`layout-auth`
+- 验收：pytest 不受影响 → 本地或 VPS 目视四路由（`/`, `/data-entry`, `/report`, `/solution`）

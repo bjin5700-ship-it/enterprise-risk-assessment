@@ -1,0 +1,7 @@
+{
+  "default_tenant_id": "cir-sentinel",
+  "tenants": [
+    { "id": "cir-sentinel", "label": "CIRI · Sentinel（默认）", "group_roll_up": true },
+    { "id": "demo", "label": "演示租户", "group_roll_up": true }
+  ]
+}

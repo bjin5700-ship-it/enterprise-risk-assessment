@@ -28,6 +28,10 @@ RISK_CLUSTERS = [
      "message": "治理薄弱与合规风险共振"},
     {"name": "战略转型集群", "dimensions": {"行业与市场风险", "技术与信息安全风险", "经营风险"}, "threshold": 2.5, "min_count": 2,
      "message": "外部环境与数字化、经营压力叠加"},
+    {"name": "地缘—供应链集群", "dimensions": {"供应链风险", "经营风险", "行业与市场风险"}, "threshold": 2.6, "min_count": 2,
+     "message": "地缘/贸易冲击与供应链、市场敞口共振"},
+    {"name": "气候—运营集群", "dimensions": {"环境风险", "业务连续性风险", "生产运营风险"}, "threshold": 2.5, "min_count": 2,
+     "message": "气候物理/转型与 BCM、运营中断联动"},
 ]
 
 
@@ -246,5 +250,11 @@ def enrich_assessment_full(result, form_stats=None, basic_info=None, assessed_at
             "does_not_score": True,
             "errors": [str(_ext_exc)[:200]],
         }
+
+    try:
+        from erm_emerging_risks import build_emerging_risks_package
+        base["emerging_risks"] = build_emerging_risks_package(result, form_data)
+    except Exception as _em_exc:
+        base["emerging_risks"] = {"error": str(_em_exc)[:200]}
 
     return base

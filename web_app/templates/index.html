@@ -1,16 +1,22 @@
-﻿{% extends "base.html" %}
+{% extends "base.html" %}
 {% block title %}仪表盘 - 企业风险动态评估系统{% endblock %}
-{% block header_title %}<i class="fas fa-chart-pie"></i> 风险仪表盘{% endblock %}
+{% block content_class %}content-page-dashboard{% endblock %}
+{% block header_title %}风险仪表盘{% endblock %}
 {% block header_actions %}
 <button class="btn btn-outline btn-sm no-print" id="btnRefresh"><i class="fas fa-sync"></i> 刷新</button>
 <a href="{{ erm_base }}/data-entry" class="btn btn-primary btn-sm no-print"><i class="fas fa-edit"></i> 录入数据</a>
 {% endblock %}
 
 {% block content %}
-<div id="noticeBar" class="notice notice-info">
-  <i class="fas fa-info-circle"></i><span id="noticeText">正在加载…</span>
+<div class="page-intro no-print">
+  <h1 class="page-title">风险总览</h1>
+  <p class="page-subtitle">综合评分、KRI、情景与量化分析 — 在侧栏切换评估档案后自动刷新本页</p>
 </div>
-<div id="reassessBar" class="notice notice-info" style="display:none;"></div>
+<div id="platformHubPanel" class="card no-print platform-hub-card"></div>
+<div class="notice-stack no-print">
+  <div id="noticeBar" class="notice notice-info"><span id="noticeText">正在加载…</span></div>
+  <div id="reassessBar" class="notice notice-info" style="display:none;"></div>
+</div>
 <div id="compareCard" class="compare-card no-print" style="display:none;"></div>
 <div id="riskChangeSection" class="card no-print" style="display:none;">
   <h3><i class="fas fa-table"></i> 风险变化矩阵（多期对比）</h3>
@@ -50,6 +56,8 @@
 <div id="crossRiskCard" style="display:none;" class="card alert-card no-print"></div>
 
 <nav class="section-nav no-print" id="sectionNav">
+  <a href="#sec-platform" data-sec="sec-platform">平台能力</a>
+  <a href="#sec-emerging" data-sec="sec-emerging">地缘·气候</a>
   <a href="#sec-monitor" data-sec="sec-monitor">监控预警</a>
   <a href="#sec-charts" data-sec="sec-charts">可视化</a>
   <a href="#sec-detail" data-sec="sec-detail">明细</a>
@@ -57,6 +65,28 @@
   <a href="#sec-phase1" data-sec="sec-phase1">数据增强</a>
   <a href="#sec-governance" data-sec="sec-governance">治理方案</a>
 </nav>
+
+<div class="section-block" id="sec-platform">
+  <div class="section-header" data-toggle="sec-platform"><h3><i class="fas fa-plug"></i> 规则评估 · 量化 · 证据 · 桥接</h3><span class="section-toggle"><i class="fas fa-chevron-down"></i></span></div>
+  <div class="section-body">
+    <div id="platformHubDetail" class="platform-hub-detail"></div>
+    <div id="platformFinancingPanel" class="card" style="margin-top:12px;display:none;">
+      <h3><i class="fas fa-coins"></i> 风险融资策略（WO-05）</h3>
+      <div id="platformFinancingBody"></div>
+    </div>
+    <div id="platformGovernancePanel" class="card" style="margin-top:12px;">
+      <h3><i class="fas fa-balance-scale"></i> 模型治理与监管留痕</h3>
+      <div id="platformGovernanceBody"></div>
+    </div>
+  </div>
+</div>
+
+<div class="section-block" id="sec-emerging">
+  <div class="section-header" data-toggle="sec-emerging"><h3><i class="fas fa-globe-americas"></i> 地缘政治与气候灾害（TCFD / NGFS）</h3><span class="section-toggle"><i class="fas fa-chevron-down"></i></span></div>
+  <div class="section-body">
+    <div class="card"><div id="emergingRisksPanel"><p class="gap-summary">加载评估后展示地缘与气候物理/转型风险、情景与可执行行动项。</p></div></div>
+  </div>
+</div>
 
 <div class="section-block" id="sec-monitor">
   <div class="section-header" data-toggle="sec-monitor"><h3><i class="fas fa-heartbeat"></i> 监控预警</h3><span class="section-toggle"><i class="fas fa-chevron-down"></i></span></div>
@@ -98,7 +128,7 @@
   </div>
 </div>
 
-<div class="section-block collapsed" id="sec-quant">
+<div class="section-block" id="sec-quant">
   <div class="section-header" data-toggle="sec-quant"><h3><i class="fas fa-flask"></i> 量化分析</h3><span class="section-toggle"><i class="fas fa-chevron-down"></i></span></div>
   <div class="section-body">
     <div class="chart-row">
@@ -128,7 +158,7 @@
   </div>
 </div>
 
-<div class="section-block collapsed" id="sec-governance">
+<div class="section-block" id="sec-governance">
   <div class="section-header" data-toggle="sec-governance"><h3><i class="fas fa-landmark"></i> 治理与方案</h3><span class="section-toggle"><i class="fas fa-chevron-down"></i></span></div>
   <div class="section-body">
     <div class="card"><h3><i class="fas fa-industry"></i> 行业深度方案路径</h3><div id="industryPlaybookPanel"></div></div>
@@ -200,6 +230,11 @@ async function loadDashboard() {
   ERM.bindWorkflowClicks(result.company_name, () => loadDashboard());
   ERM.initSectionBlocks();
   ERM.initSectionNav("sectionNav");
+  ERM.renderPlatformHub(document.getElementById("platformHubPanel"), document.getElementById("platformHubDetail"), {
+    recordId: ERM.getAssessmentId() || result.history_id || "",
+    company: result.company_name,
+    assessment: result,
+  });
 }
 
 function render(result) {
@@ -259,6 +294,7 @@ function render(result) {
   if (deep.three_lines_of_defense) ERM.renderThreeLinesDetail(document.getElementById("tldDetail"), deep.three_lines_of_defense);
   if (deep.industry_playbook) ERM.renderIndustryPlaybook(document.getElementById("industryPlaybookPanel"), deep.industry_playbook);
   ERM.renderExternalEvidence(document.getElementById("externalEvidencePanel"), result.external_evidence || analytics.external_evidence);
+  ERM.renderEmergingRisks(document.getElementById("emergingRisksPanel"), analytics.emerging_risks || result.emerging_risks);
 
   ERM.renderDimTable(document.getElementById("dimTableBody"), result.dimensions);
   ERM.renderRiskList(document.getElementById("riskList"), result.key_risks.slice(0, 10), "暂无关键风险");
@@ -273,6 +309,12 @@ function render(result) {
   if (deep.three_lines_of_defense) charts.tld = ERM.renderThreeLines(document.getElementById("tldChart"), deep.three_lines_of_defense, charts.tld);
 
   ERM.bindExportButtons(document.getElementById("quickExport"), () => result.all_raw_data || {});
+  const rid = ERM.getAssessmentId() || result.history_id || "";
+  ERM.renderPlatformHub(document.getElementById("platformHubPanel"), document.getElementById("platformHubDetail"), {
+    recordId: rid,
+    company: result.company_name,
+    assessment: result,
+  });
 }
 
 document.getElementById("btnRefresh").onclick = () => location.reload();
