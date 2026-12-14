@@ -897,6 +897,7 @@ def api_evidence_posterior():
         industry = str(data.get("industry") or "")
         window_years = data.get("window_years") or 1.0
         form = data.get("form_data") or {}
+        evidence_source = "counts"
 
         # record_id 模式：档案表单推先验，档案外部证据包推计数（不烧实时配额）
         rid = str(data.get("record_id") or "")
@@ -913,13 +914,15 @@ def api_evidence_posterior():
                 ev_list = ext_pkg.get("records") if isinstance(ext_pkg, dict) else None
                 if ev_list:
                     evidence = ev_list
-                    counts = None
+                else:
+                    # 档案无归档证据 → 全部按未查证（后验=先验），后续不再触发实时查询
+                    counts = {"lawsuit": None, "dishonest": None, "penalty": None}
+                    evidence_source = "unavailable"
             # 档案模式绝不隐式发起实时外部查询（烧配额且不稳定）：
             # 只用档案归档证据包；缺席 → 未查证。实时查询仅限显式传 uscc/company。
             if not industry:
                 industry = str((form.get("企业基本信息") or {}).get("所属行业") or "")
 
-        evidence_source = "counts"
         if not counts and evidence is None and (uscc or company):
             from data_external_risk import lookup_external_risk
             ext = lookup_external_risk(uscc=uscc, company_name=company)
