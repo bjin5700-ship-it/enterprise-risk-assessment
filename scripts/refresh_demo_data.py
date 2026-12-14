@@ -26,17 +26,16 @@ DEMO_IDS = ("demo-mfg", "demo-chem", "demo-full")
 
 
 def refresh() -> dict:
+    # v2.11：走 erm_store（PG 主存 / JSON 降级自动切换）——此前直写 history.json，
+    # 在 PG 后端的生产上刷新的是无人读取的旧文件
     from app import run_assessment_from_form
+    from erm_store import backend_name, get_assessment, upsert_assessment
     from risk_analytics import enrich_assessment_full
 
     changed = []
-    if not HISTORY_FILE.exists():
-        return {"ok": False, "error": f"history.json 不存在: {HISTORY_FILE}"}
-    db = json.loads(HISTORY_FILE.read_text(encoding="utf-8"))
-    records = db.get("records") if isinstance(db, dict) else db
-    for rec in records:
-        rid = str(rec.get("id") or "")
-        if rid not in DEMO_IDS:
+    for rid in DEMO_IDS:
+        rec = get_assessment(rid)
+        if not rec:
             continue
         asm = rec.get("assessment") if isinstance(rec.get("assessment"), dict) else rec
         form = asm.get("all_raw_data") or {}
@@ -49,32 +48,31 @@ def refresh() -> dict:
         asm["overall_score"] = result.overall_score
         asm["overall_level"] = result.overall_level.value if hasattr(result.overall_level, "value") else str(result.overall_level)
         asm["analytics"] = analytics
+        rec["assessment"] = asm
         rec["overall_score"] = result.overall_score
         rec["overall_level"] = asm["overall_level"]
-        rec["assessment"] = asm
+        upsert_assessment(rec)
         changed.append({"id": rid, "company": rec.get("company_name"),
                         "score": result.overall_score,
                         "ale_p50": (analytics.get("loss_quantification") or {}).get("total_ale_p50_wan"),
                         "ale_p90": (analytics.get("loss_quantification") or {}).get("total_ale_p90_wan")})
 
-    HISTORY_FILE.write_text(json.dumps(db, ensure_ascii=False, indent=2), encoding="utf-8")
-
-    # 同步 latest_assessment.json（桥接/桥面展示）
+    # 同步 latest_assessment.json（桥接/桥面展示，本地文件仅作桥面缓存）
     if changed and LATEST_FILE.exists():
         latest = json.loads(LATEST_FILE.read_text(encoding="utf-8"))
         lid = str(latest.get("id") or "")
-        match = next((r for r in records if r.get("id") == lid), None)
+        match = next((c for c in changed if c.get("id") == lid), None)
         if match:
-            latest["overall_score"] = match.get("overall_score")
-            latest["overall_level"] = match.get("overall_level")
-            latest["assessment"] = match.get("assessment")
+            rec = get_assessment(lid) or {}
+            latest["overall_score"] = rec.get("overall_score")
+            latest["overall_level"] = rec.get("overall_level")
+            latest["assessment"] = rec.get("assessment")
             latest["refreshed_at"] = datetime.now().isoformat()
             tmp = str(LATEST_FILE) + ".tmp"
             LATEST_FILE.write_text(json.dumps(latest, ensure_ascii=False, indent=2), encoding="utf-8")
             os.replace(tmp, LATEST_FILE)
 
-    return {"ok": True, "refreshed": changed}
-
+    return {"ok": True, "backend": backend_name(), "changed": changed}
 
 if __name__ == "__main__":
     out = refresh()
