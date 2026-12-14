@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""维度统计相关矩阵 — ISO 31010 关联分析"""
+"""维度统计相关矩阵 — ISO 31010 关联分析（v2.11：因子模型为主，启发式逐格回退）"""
 
 from __future__ import annotations
 
@@ -48,13 +48,30 @@ def build_correlation_matrix(result: AssessmentResult) -> dict:
     dims = sorted(result.dimensions.values(), key=lambda d: d.score, reverse=True)
     labels = [d.name for d in dims]
     matrix: List[List[float]] = []
+    sources: List[List[str]] = []
     high_pairs = []
+    n_factor = n_heuristic = 0
+
+    # 延迟导入避免循环（erm_factor_model 不依赖引擎）
+    try:
+        from erm_factor_model import DIM_LOADINGS, factor_pair_correlation
+        have_factor = True
+    except ImportError:  # pragma: no cover
+        have_factor = False
 
     for i, da in enumerate(dims):
         row = []
+        src = []
         for j, db in enumerate(dims):
-            c = _pair_correlation(da, db)
+            if have_factor and i != j and da.name in DIM_LOADINGS and db.name in DIM_LOADINGS:
+                c = factor_pair_correlation(da.name, db.name)
+                n_factor += 1
+            else:
+                c = _pair_correlation(da, db)
+                n_heuristic += 1
             row.append(c)
+            src.append("factor" if (have_factor and i != j
+                                    and da.name in DIM_LOADINGS and db.name in DIM_LOADINGS) else "heuristic")
             if i < j and c >= 0.55 and da.score >= 2.0 and db.score >= 2.0:
                 high_pairs.append({
                     "dim_a": da.name,
@@ -62,13 +79,17 @@ def build_correlation_matrix(result: AssessmentResult) -> dict:
                     "correlation": c,
                     "scores": f"{da.score:.2f} / {db.score:.2f}",
                     "strength": "强" if c >= 0.72 else "中",
+                    "source": src[-1],
                 })
         matrix.append(row)  # v2.7 审计修复：此前矩阵从未写入，恒为空
+        sources.append(src)
     high_pairs.sort(key=lambda x: x["correlation"], reverse=True)
 
     return {
         "labels": labels,
         "matrix": matrix,
+        "sources": sources,
+        "methodology": (f"因子模型（六隐因子载荷双线性型）×{n_factor} 格 · "
+                        f"启发式回退（评分邻近+文本共现+行业先验）×{n_heuristic} 格"),
         "high_pairs": high_pairs[:10],
-        "methodology": "评分邻近 + 文本共现 + 行业先验路径 · 供热力图与传导验证",
     }

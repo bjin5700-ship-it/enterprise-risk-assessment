@@ -101,7 +101,7 @@
     </div>
     <div class="chart-row">
       <div class="card"><h3><i class="fas fa-tachometer-alt"></i> KRI 关键风险指标</h3><div id="kriDashboard"></div></div>
-      <div class="card"><h3><i class="fas fa-project-diagram"></i> 情景分析（TCFD）</h3><div id="scenarioPanel"></div></div>
+      <div class="card"><h3><i class="fas fa-project-diagram"></i> 情景分析（TCFD · 评估内置）</h3><div id="scenarioAnalysisTcfdPanel"></div></div>
     </div>
   </div>
 </div>
@@ -134,15 +134,19 @@
   <div class="section-header" data-toggle="sec-quant"><h3><i class="fas fa-flask"></i> 量化分析</h3><span class="section-toggle"><i class="fas fa-chevron-down"></i></span></div>
   <div class="section-body">
     <div class="chart-row">
-      <div class="card"><h3><i class="fas fa-brain"></i> 贝叶斯风险更新</h3><div id="bayesianPanel"></div></div>
-      <div class="card"><h3><i class="fas fa-fire"></i> 5×5 风险热力矩阵</h3><div class="chart-box-sm"><canvas id="heatmapChart"></canvas></div><div id="heatmapNote"></div></div>
+      <div class="card"><h3><i class="fas fa-brain"></i> 贝叶斯更新 · 评分观测</h3><div id="bayesianPanel"></div></div>
+      <div id="evidencePosteriorPanel"></div>
+    </div>
+    <div class="chart-row">
+      <div id="finImpactPanel"></div>
+      <div class="card"><h3><i class="fas fa-dice"></i> 评分不确定性（蒙特卡洛）</h3><div id="mcSummary"></div><div class="chart-box-sm"><canvas id="mcChart"></canvas></div></div>
     </div>
     <div class="chart-row">
       <div class="card"><h3><i class="fas fa-project-diagram"></i> 风险关联网络</h3><div class="network-canvas-wrap"><canvas id="corrNetwork"></canvas></div><div id="corrInsights" style="margin-top:10px;"></div></div>
       <div class="card"><h3><i class="fas fa-th"></i> 维度相关矩阵</h3><div id="corrMatrixPanel"></div></div>
     </div>
     <div class="chart-row">
-      <div class="card"><h3><i class="fas fa-dice"></i> 评分不确定性（蒙特卡洛）</h3><div id="mcSummary"></div><div class="chart-box-sm"><canvas id="mcChart"></canvas></div></div>
+      <div class="card"><h3><i class="fas fa-fire"></i> 5×5 风险热力矩阵</h3><div class="chart-box-sm"><canvas id="heatmapChart"></canvas></div><div id="heatmapNote"></div></div>
       <div class="card"><h3><i class="fas fa-shield-virus"></i> COSO 三道防线</h3><div class="chart-box-sm"><canvas id="tldChart"></canvas></div><div id="tldDetail" style="margin-top:10px;"></div></div>
     </div>
   </div>
@@ -293,7 +297,11 @@ function render(result) {
 
   ERM.renderReassessmentBanner(document.getElementById("reassessBar"), analytics.reassessment);
   ERM.renderKriDashboard(document.getElementById("kriDashboard"), analytics.kri_dashboard);
-  ERM.renderScenarioAnalysis(document.getElementById("scenarioPanel"), analytics.scenario_analysis);
+  ERM.renderScenarioAnalysis(document.getElementById("scenarioAnalysisTcfdPanel"), analytics.scenario_analysis);
+  // v2.11：证据似然比后验 + 资产负债表传导（量化分析区，按 record 异步计算）
+  const ridNow = ERM.getAssessmentId() || result.history_id || "";
+  ERM.renderEvidencePosteriorPanel(document.getElementById("evidencePosteriorPanel"), ridNow);
+  ERM.renderFinancialImpactPanel(document.getElementById("finImpactPanel"), ridNow);
 
   const deep = result.deep_analysis || analytics.deep_analysis || {};
   const bayes = result.bayesian_update || analytics.bayesian_update;

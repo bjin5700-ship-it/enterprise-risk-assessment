@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+{% block title %}模型治理 - 企业风险动态评估系统{% endblock %}
+{% block content_class %}content-page-governance{% endblock %}
+{% block header_title %}模型治理{% endblock %}
+{% block header_actions %}
+<button class="btn btn-outline btn-sm no-print" onclick="loadGovernance()"><i class="fas fa-sync"></i> 刷新</button>
+{% endblock %}
+
+{% block content %}
+<div class="page-intro no-print">
+  <h1 class="page-title">模型治理台</h1>
+  <p class="page-subtitle">模型清单 · 回测检验 · 结果登记 · 权重溯源 — 量化模型的验证与监督闭环（对标 SR 11-7 模型风险管理框架）</p>
+</div>
+
+{% if not admin_ok %}
+<div class="notice notice-warning" style="max-width:760px;margin:40px auto;">
+  <strong>需要管理员权限。</strong>模型治理台仅对管理员开放；请使用管理员账号重新<a href="{{ erm_base }}/login">登录</a>。
+</div>
+{% else %}
+
+<div class="dashboard-hero" style="min-height:auto;padding:18px 26px;">
+  <div class="hero-meta">
+    <h2 style="font-size:19px;">量化模型风险治理</h2>
+    <p class="hero-sub">每个模型登记：方法 · 版本 · 已知边界；回测指标按观察窗滚动检验；真实结果由人工登记，未登记 ≠ 未出事。</p>
+  </div>
+  <div class="hero-pills">
+    <div class="hero-pill"><span class="pill-val" id="govModelCount">--</span>在册模型</div>
+    <div class="hero-pill"><span class="pill-val" id="govOutcomeCount">--</span>已登记结果</div>
+    <div class="hero-pill"><span class="pill-val" id="govSampleCount">--</span>回测样本</div>
+  </div>
+</div>
+
+<nav class="section-nav no-print" id="govSectionNav">
+  <a href="#gov-registry" data-sec="gov-registry">模型清单</a>
+  <a href="#gov-backtest" data-sec="gov-backtest">回测检验</a>
+  <a href="#gov-outcomes" data-sec="gov-outcomes">结果登记</a>
+  <a href="#gov-validation" data-sec="gov-validation">权重溯源</a>
+</nav>
+
+<div class="section-block" id="gov-registry">
+  <div class="section-header" data-toggle="gov-registry"><h3><i class="fas fa-list"></i> 模型清单（Model Registry）</h3><span class="section-toggle"><i class="fas fa-chevron-down"></i></span></div>
+  <div class="section-body">
+    <div class="card">
+      <table class="dim-table"><thead><tr><th>模型</th><th>版本</th><th>方法</th><th>已知边界</th></tr></thead>
+      <tbody id="registryBody"><tr><td colspan="4" class="gap-summary">加载中…</td></tr></tbody></table>
+    </div>
+  </div>
+</div>
+
+<div class="section-block" id="gov-backtest">
+  <div class="section-header" data-toggle="gov-backtest"><h3><i class="fas fa-chart-line"></i> 回测检验（判别力与校准）</h3><span class="section-toggle"><i class="fas fa-chevron-down"></i></span></div>
+  <div class="section-body">
+    <div class="card" style="padding:16px 20px;">
+      <div id="backtestPanel"><p class="gap-summary">加载中…</p></div>
+    </div>
+  </div>
+</div>
+
+<div class="section-block" id="gov-outcomes">
+  <div class="section-header" data-toggle="gov-outcomes"><h3><i class="fas fa-clipboard-list"></i> 结果登记（Outcome Registry）</h3><span class="section-toggle"><i class="fas fa-chevron-down"></i></span></div>
+  <div class="section-body">
+    <div class="card" style="padding:16px 20px;">
+      <p class="gap-summary" style="margin-top:0;">登记评估日后观察期内企业的真实风险事件（出事 / 未出事都登记）。登记是回测的地基：只统计有结果登记的评估，未登记不计入。</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:10px 0;">
+        <label style="font-size:12.5px;">企业名称 *<input id="ocCompany" style="width:100%;padding:8px 10px;" placeholder="与评估档案的企业名称完全一致"></label>
+        <label style="font-size:12.5px;">结果 *<select id="ocOccurred" style="width:100%;padding:8px 10px;"><option value="">— 选择 —</option><option value="true">出事（发生了风险事件）</option><option value="false">未出事（观察期内无事件）</option></select></label>
+        <label style="font-size:12.5px;">事件日期（出事必填）<input id="ocDate" type="date" style="width:100%;padding:8px 10px;"></label>
+        <label style="font-size:12.5px;">事件类别<select id="ocCategory" style="width:100%;padding:8px 10px;"><option value="penalty">行政处罚</option><option value="lawsuit">重大诉讼</option><option value="dishonest">失信被执行</option><option value="default">债务违约</option><option value="accident">安全事故</option><option value="general">其他</option></select></label>
+        <label style="font-size:12.5px;">损失金额（万元，可选）<input id="ocLoss" type="number" min="0" step="0.1" style="width:100%;padding:8px 10px;"></label>
+        <label style="font-size:12.5px;">备注<input id="ocNote" style="width:100%;padding:8px 10px;" placeholder="事件一句话描述（≤300字）"></label>
+      </div>
+      <button class="btn btn-primary btn-sm" id="btnOcSubmit" type="button"><i class="fas fa-plus"></i> 登记结果</button>
+      <span id="ocMsg" style="margin-left:10px;font-size:12.5px;"></span>
+      <div id="outcomesList" style="margin-top:14px;"></div>
+    </div>
+  </div>
+</div>
+
+<div class="section-block" id="gov-validation">
+  <div class="section-header" data-toggle="gov-validation"><h3><i class="fas fa-search"></i> 权重溯源与敏感性（模型验证）</h3><span class="section-toggle"><i class="fas fa-chevron-down"></i></span></div>
+  <div class="section-body">
+    <div class="card" style="padding:16px 20px;">
+      <div id="validationPanel"><p class="gap-summary">加载中…</p></div>
+    </div>
+  </div>
+</div>
+
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if admin_ok %}
+<script>
+function tile(label, val, sub) {
+  return `<div><div style="font-size:11px;color:var(--erm-text-muted,#64748b);letter-spacing:.14em;">${ERM.escapeHtml(label)}</div>
+    <div style="font-family:var(--erm-font-serif,serif);font-size:24px;color:var(--erm-ink,#0B1F3A);font-variant-numeric:tabular-nums;">${ERM.escapeHtml(String(val))}</div>
+    ${sub ? `<div style="font-size:11.5px;color:var(--erm-text-muted,#64748b);">${ERM.escapeHtml(sub)}</div>` : ""}</div>`;
+}
+
+async function loadGovernance() {
+  // 模型清单
+  try {
+    const r = await fetch("/api/model/registry");
+    const j = await r.json();
+    const rows = (j.models || []).map(m => `
+      <tr><td><b>${ERM.escapeHtml(m.id)}</b></td><td>${ERM.escapeHtml(m.version || "")}</td>
+      <td style="font-size:12.5px;">${ERM.escapeHtml(m.method || "")}</td>
+      <td style="font-size:12px;color:var(--erm-text-muted,#64748b);">${ERM.escapeHtml(m.boundary || "")}</td></tr>`).join("");
+    document.getElementById("registryBody").innerHTML = rows;
+    document.getElementById("govModelCount").textContent = (j.models || []).length;
+  } catch (e) {
+    document.getElementById("registryBody").innerHTML = `<tr><td colspan="4">清单加载失败：${ERM.escapeHtml(e.message)}</td></tr>`;
+  }
+
+  // 回测指标
+  try {
+    const r = await fetch("/api/backtest/metrics");
+    const m = await r.json();
+    document.getElementById("govSampleCount").textContent = m.n_assessments_used ?? 0;
+    document.getElementById("govOutcomeCount").textContent = m.n_outcomes_registered ?? 0;
+    const calRows = (m.calibration_table || []).map(c => `
+      <tr><td>${ERM.escapeHtml(c.band)}</td><td class="num">${c.n ?? 0}</td>
+      <td class="num">${c.mean_pred_prob ?? "—"}</td><td class="num">${c.observed_rate ?? "—"}</td></tr>`).join("");
+    document.getElementById("backtestPanel").innerHTML = `
+      <div style="display:flex;gap:26px;flex-wrap:wrap;margin:6px 0 12px;">
+        ${tile("样本量", m.n_assessments_used ?? 0, `未匹配（无结果登记）${m.n_assessments_unmatched ?? 0}`)}
+        ${tile("AUC 判别力", m.auc ?? "—", "高分企业是否真更常出事")}
+        ${tile("Brier", m.brier ?? "—", "越低越好（0-1）")}
+        ${tile("ECE 校准误差", m.ece ?? "—", "预测概率 vs 实际发生率")}
+      </div>
+      <div class="notice ${String(m.verdict).includes("不足") ? "notice-warning" : "notice-info"}">${ERM.escapeHtml(m.verdict)}</div>
+      <div style="font-size:11.5px;color:var(--erm-text-muted,#64748b);margin:8px 0;">概率映射：${ERM.escapeHtml(m.prob_mapping || "")} · 观察窗 ${m.horizon_days} 天</div>
+      <table class="dim-table"><thead><tr><th>分数带</th><th class="num">样本</th><th class="num">平均预测概率</th><th class="num">实际发生率</th></tr></thead><tbody>${calRows}</tbody></table>
+      <div style="margin-top:8px;font-size:11.5px;color:var(--erm-text-muted,#64748b);line-height:1.6;">${ERM.escapeHtml((m.caveats || []).join(" "))}</div>`;
+  } catch (e) {
+    document.getElementById("backtestPanel").innerHTML = `<p class="gap-summary">回测加载失败：${ERM.escapeHtml(e.message)}</p>`;
+  }
+
+  // 已登记结果列表
+  try {
+    const r = await fetch("/api/backtest/outcomes");
+    const j = await r.json();
+    const rows = (j.outcomes || []).slice(-30).reverse().map(o => `
+      <tr><td>${ERM.escapeHtml(o.company_name)}</td>
+      <td><span class="kri-status kri-${o.occurred ? "red" : "green"}">${o.occurred ? "出事" : "未出事"}</span></td>
+      <td>${ERM.escapeHtml(o.category || "")}</td><td class="num">${o.loss_wan ?? "—"}</td>
+      <td>${ERM.escapeHtml(o.occurred_at || "—")}</td><td style="font-size:12px;color:var(--erm-text-muted,#64748b);">${ERM.escapeHtml(o.note || "")}</td></tr>`).join("");
+    document.getElementById("outcomesList").innerHTML = (j.outcomes || []).length
+      ? `<table class="dim-table"><thead><tr><th>企业</th><th>结果</th><th>类别</th><th class="num">损失(万)</th><th>事件日</th><th>备注</th></tr></thead><tbody>${rows}</tbody></table>`
+      : `<p class="gap-summary">暂无登记。回测需要真实结果：评估观察期满后请在此登记。</p>`;
+  } catch (e) { /* 列表失败不阻塞 */ }
+
+  // 权重溯源
+  try {
+    const r = await fetch("/api/model/validation");
+    const v = await r.json();
+    const prov = (v.parameter_provenance || []).map(p => `
+      <tr><td>${ERM.escapeHtml(p.dimension || p.dim || "")}</td><td class="num">${ERM.escapeHtml(String(p.weight ?? ""))}</td>
+      <td style="font-size:12px;">${ERM.escapeHtml(p.source || p.provenance || "")}</td></tr>`).join("");
+    const sens = (v.sensitivity || []).map(s => `
+      <tr><td>${ERM.escapeHtml(s.dimension || s.dim || "")}</td><td class="num">±${ERM.escapeHtml(String(s.shift_pct ?? s.pct ?? "20"))}%</td>
+      <td class="num">${ERM.escapeHtml(String(s.overall_delta ?? s.delta ?? ""))}</td><td>${ERM.escapeHtml(s.note || "")}</td></tr>`).join("");
+    document.getElementById("validationPanel").innerHTML = `
+      <p class="gap-summary" style="margin-top:0;">${ERM.escapeHtml(v.conclusion || "")}</p>
+      ${prov ? `<table class="dim-table"><thead><tr><th>维度</th><th class="num">权重</th><th>来源</th></tr></thead><tbody>${prov}</tbody></table>` : ""}
+      ${sens ? `<table class="dim-table" style="margin-top:12px;"><thead><tr><th>维度</th><th class="num">扰动</th><th class="num">综合分变化</th><th>说明</th></tr></thead><tbody>${sens}</tbody></table>` : ""}
+      <details style="margin-top:10px;"><summary style="font-size:12.5px;cursor:pointer;">已知局限（${(v.known_limitations || []).length}）</summary>
+      <ul style="font-size:12.5px;line-height:1.8;color:var(--erm-text-muted,#64748b);">${(v.known_limitations || []).map(x => `<li>${ERM.escapeHtml(x)}</li>`).join("")}</ul></details>`;
+  } catch (e) {
+    document.getElementById("validationPanel").innerHTML = `<p class="gap-summary">验证加载失败：${ERM.escapeHtml(e.message)}</p>`;
+  }
+}
+
+document.getElementById("btnOcSubmit").addEventListener("click", async () => {
+  const msg = document.getElementById("ocMsg");
+  const payload = {
+    company_name: document.getElementById("ocCompany").value.trim(),
+    occurred: document.getElementById("ocOccurred").value,
+    occurred_at: document.getElementById("ocDate").value,
+    category: document.getElementById("ocCategory").value,
+    loss_wan: document.getElementById("ocLoss").value,
+    note: document.getElementById("ocNote").value.trim(),
+  };
+  if (!payload.company_name || payload.occurred === "") { msg.textContent = "企业名称与结果为必填。"; return; }
+  payload.occurred = payload.occurred === "true";
+  if (!payload.occurred) payload.created_at = new Date().toISOString();
+  try {
+    const r = await fetch("/api/backtest/outcomes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || "登记失败");
+    msg.textContent = "已登记 ✓";
+    loadGovernance();
+  } catch (e) {
+    msg.textContent = "登记失败：" + e.message;
+  }
+});
+
+document.addEventListener("DOMContentLoaded", () => {
+  loadGovernance();
+  if (window.ERM && ERM.initSectionBlocks) ERM.initSectionBlocks();
+  if (window.ERM && ERM.initSectionNav) ERM.initSectionNav("govSectionNav");
+});
+</script>
+{% endif %}
+{% endblock %}

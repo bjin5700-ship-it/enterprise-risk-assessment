@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}企业风险动态评估系统{% endblock %}</title>
   <!-- v2.7 华尔街版：零外部 CDN（中国区加速），Chart.js / Font Awesome 全部本地 vendor -->
-  <script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}?v=erm-ws-20261213" defer></script>
+  <script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}?v=erm-ws-20261214" defer></script>
   <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}?v=erm-ws-20261213">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/erm-design-tokens.css') }}?v=erm-ws-20261213">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/common.css') }}?v=erm-ws-20261213">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/erm-ui-pages.css') }}?v=erm-ws-20261213">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/erm-theme-ciri-neutral.css') }}?v=erm-ws-20261213">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}?v=erm-ws-20261214">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/erm-design-tokens.css') }}?v=erm-ws-20261214">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/common.css') }}?v=erm-ws-20261214">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/erm-ui-pages.css') }}?v=erm-ws-20261214">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/erm-theme-ciri-neutral.css') }}?v=erm-ws-20261214">
   {% block head_extra %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
@@ -25,6 +25,9 @@
       <a href="{{ erm_base }}/data-entry" class="{% if active_nav == 'data-entry' %}active{% endif %}" id="navDataEntry"><i class="fas fa-edit"></i> 数据录入</a>
       <a href="{{ erm_base }}/report" class="{% if active_nav == 'report' %}active{% endif %}"><i class="fas fa-file-alt"></i> 评估报告</a>
       <a href="{{ erm_base }}/solution" class="{% if active_nav == 'solution' %}active{% endif %}"><i class="fas fa-lightbulb"></i> 解决方案</a>
+      {% if erm_user and erm_user.can_admin %}
+      <a href="{{ erm_base }}/model-governance" class="{% if active_nav == 'governance' %}active{% endif %}"><i class="fas fa-landmark"></i> 模型治理</a>
+      {% endif %}
     </nav>
     <div class="history-panel no-print">
       <label><i class="fas fa-building"></i> 租户</label>
@@ -95,7 +98,7 @@
     }, { passive: true });
   })();
   </script>
-  <script src="{{ url_for('static', filename='js/common.js') }}?v=erm-ws-20261213"></script>
+  <script src="{{ url_for('static', filename='js/common.js') }}?v=erm-ws-20261214"></script>
   {% block scripts %}{% endblock %}
   <script>
     (function () {

@@ -882,7 +882,8 @@ def api_evidence_posterior():
 
     【铁律】输出 does_not_score=true：不写历史、不改引擎分；
     须人工确认后写入表单重新评估。counts 直传（零配额消耗）；
-    传 uscc/company 时会实时调外部数据源（消耗天眼查配额）。
+    传 uscc/company 时会实时调外部数据源（消耗天眼查配额）；
+    传 record_id 时先验取自档案评估结果、证据取自档案外部证据包。
     """
     try:
         data = request.get_json(silent=True) or {}
@@ -895,20 +896,47 @@ def api_evidence_posterior():
         prior_score = data.get("prior_score")
         industry = str(data.get("industry") or "")
         window_years = data.get("window_years") or 1.0
+        form = data.get("form_data") or {}
+
+        # record_id 模式：档案表单推先验，档案外部证据包推计数（不烧实时配额）
+        rid = str(data.get("record_id") or "")
+        if rid:
+            from erm_auth import can_read_record, current_user
+            from erm_store import get_assessment
+
+            rec = get_assessment(rid)
+            if not rec or not can_read_record(rec, current_user()):
+                return jsonify({"error": "未授权", "code": "ERR-ERM-AUTH"}), 401
+            form = rec.get("all_raw_data") or (rec.get("assessment") or {}).get("all_raw_data") or {}
+            if counts is None and evidence is None:
+                ext_pkg = (rec.get("external_evidence") or (rec.get("assessment") or {}).get("external_evidence") or {})
+                ev_list = ext_pkg.get("records") if isinstance(ext_pkg, dict) else None
+                if ev_list:
+                    evidence = ev_list
+                    counts = None
+            if not company:
+                company = str((form.get("企业基本信息") or {}).get("企业名称") or "")
+            if not industry:
+                industry = str((form.get("企业基本信息") or {}).get("所属行业") or "")
 
         evidence_source = "counts"
         if not counts and evidence is None and (uscc or company):
             from data_external_risk import lookup_external_risk
             ext = lookup_external_risk(uscc=uscc, company_name=company)
-            evidence = ext.get("evidence") or []
-            evidence_source = ext.get("provider") or "external"
             if ext.get("errors"):
                 return jsonify({"ok": False, "error": "；".join(ext["errors"])[:200],
                                 "does_not_score": True}), 502
+            if ext.get("connected"):
+                # 数据源在线：空结果 = 确认零命中（合法证据）
+                evidence = ext.get("records") or []
+                evidence_source = ext.get("provider") or "external"
+            else:
+                # 数据源离线：「查不到」≠「确认零」，全部按未查证处理（后验=先验）
+                counts = {"lawsuit": None, "dishonest": None, "penalty": None}
+                evidence_source = "unavailable"
 
         if evidence is not None:
             if prior_score is None:
-                form = data.get("form_data") or {}
                 if form:
                     result = run_assessment_from_form(form)
                     prior_score = next((float(d.score) for d in result.dimensions.values()
@@ -919,15 +947,105 @@ def api_evidence_posterior():
                                               float(window_years))
         elif counts is not None:
             if prior_score is None:
-                return jsonify({"ok": False, "error": "counts 模式需提供 prior_score 或 evidence"}), 400
+                if form:
+                    result = run_assessment_from_form(form)
+                    prior_score = next((float(d.score) for d in result.dimensions.values()
+                                        if d.name == "法律与合规风险"), None)
+            if prior_score is None:
+                return jsonify({"ok": False, "error": "counts 模式需提供 prior_score 或可推先验的表单"}), 400
             out = compute_evidence_posterior(counts, float(prior_score), industry, float(window_years))
         else:
-            return jsonify({"ok": False, "error": "需提供 counts / evidence / uscc / company 之一"}), 400
+            return jsonify({"ok": False, "error": "需提供 counts / evidence / uscc / company / record_id 之一"}), 400
 
         out["evidence_source"] = evidence_source
         return jsonify({"ok": True, "package": out})
     except Exception as exc:
         return jsonify({"ok": False, "error": str(exc)[:200], "does_not_score": True}), 400
+
+
+@app.route("/api/analysis/financial-impact", methods=["POST"])
+def api_financial_impact():
+    """资产负债表传导：损失金额 → 报表冲击 → 比率恶化 → 维度参考漂移。
+
+    loss_wan 缺省时取 FAIR 年化损失 P90；record_id 或 form_data 二选一。
+    【铁律】dimension_reference_shifts 为参考值，不自动改写引擎分。
+    """
+    try:
+        data = request.get_json(silent=True) or {}
+        from erm_financial_impact import run_financial_impact
+
+        rid = str(data.get("record_id") or "")
+        loss_wan = data.get("loss_wan")
+        loss_basis = str(data.get("loss_basis") or "")
+
+        if rid:
+            from erm_auth import can_read_record, current_user
+            from erm_store import get_assessment
+
+            rec = get_assessment(rid)
+            if not rec or not can_read_record(rec, current_user()):
+                return jsonify({"error": "未授权", "code": "ERR-ERM-AUTH"}), 401
+            form = rec.get("all_raw_data") or (rec.get("assessment") or {}).get("all_raw_data") or {}
+        else:
+            form = data.get("form_data") or {}
+        if not form:
+            return jsonify({"ok": False, "error": "no_form_data"}), 400
+
+        if not loss_wan:
+            # 缺省：用 FAIR 年化损失 P90 作为冲击源
+            from risk_fair import run_loss_quantification
+            result = run_assessment_from_form(form)
+            fq = run_loss_quantification(result, form)
+            if fq.get("ok") and fq.get("total_ale_p90_wan"):
+                loss_wan = fq["total_ale_p90_wan"]
+                loss_basis = f"FAIR 年化损失 P90（{fq.get('model_version', '')}）"
+
+        out = run_financial_impact(form, loss_wan=loss_wan, loss_basis=loss_basis)
+        status = 200 if out.get("ok") else 400
+        return jsonify(out), status
+    except Exception as exc:
+        return jsonify({"ok": False, "error": str(exc)[:200]}), 400
+
+
+@app.route("/api/model/registry", methods=["GET"])
+def api_model_registry():
+    """模型清单（admin）：系统内全部量化模型的版本、方法与边界。"""
+    from erm_auth import current_user
+
+    user = current_user()
+    if not user or not user.can_admin():
+        return jsonify({"error": "需要管理员", "code": "ERR-ERM-AUTH"}), 403
+    import risk_engine
+    from erm_backtest import MODEL_ID as BT_ID, MODEL_VERSION as BT_VER, PROB_TEMPERATURE
+    from erm_factor_model import model_info as factor_info
+    from erm_financial_impact import MODEL_ID as FI_ID, MODEL_VERSION as FI_VER, TAX_RATE
+    from evidence_likelihood import MODEL_ID as EV_ID, MODEL_VERSION as EV_VER, TEMPERATURE, LOG_ODDS_CAP
+    from risk_fair import MODEL_ID as FAIR_ID, MODEL_VERSION as FAIR_VER
+
+    registry = {
+        "ok": True,
+        "models": [
+            {"id": "rule-engine", "version": getattr(risk_engine, "ENGINE_VERSION", "v2.7+"),
+             "method": "加权记分卡 + 行业画像 + KRI（透明可审计）",
+             "boundary": "分数为序数量表；先验权重专家标定（见模型验证权重溯源）"},
+            {"id": FAIR_ID, "version": FAIR_VER,
+             "method": "泊松频率 × 对数正态强度（众数+P95 锚定）蒙特卡洛 → ALE",
+             "boundary": "行业先验锚点非企业实测；置信度<40% 门禁封堵"},
+            {"id": EV_ID, "version": EV_VER,
+             "method": f"泊松似然比 → odds-form 贝叶斯（T={TEMPERATURE}，漂移封顶±{LOG_ODDS_CAP:g}）",
+             "boundary": "λ 先验专家标定；None(未查)≠0(确认零)；does_not_score 铁律"},
+            {"id": BT_ID, "version": BT_VER,
+             "method": f"AUC/Brier/校准表/ECE；概率映射 σ((s-2.5)/{PROB_TEMPERATURE})（v1 占位）",
+             "boundary": "样本<30 判样本不足；只统计有结果登记的评估"},
+            {"id": FI_ID, "version": FI_VER,
+             "method": f"损失一次性冲减报表（税率{TAX_RATE:.0%}）→ 比率恶化 → 维度参考漂移",
+             "boundary": "静态当期口径，不含二轮效应；缺科目时拒绝结论"},
+            {"id": factor_info()["model_id"], "version": factor_info()["model_version"],
+             "method": factor_info()["methodology"],
+             "boundary": "；".join(factor_info()["caveats"])},
+        ],
+    }
+    return jsonify(registry)
 
 
 @app.route("/api/backtest/outcomes", methods=["GET", "POST"])
@@ -1380,6 +1498,17 @@ def report():
 @app.route("/solution")
 def solution():
     return render_template("solution.html", active_nav="solution")
+
+
+@app.route("/model-governance")
+def model_governance():
+    """模型治理台（admin）：模型清单 · 回测指标 · 结果登记 · 权重溯源。"""
+    from erm_auth import current_user
+
+    user = current_user()
+    if not user or not user.can_admin():
+        return render_template("model_governance.html", active_nav="governance", admin_ok=False), 403
+    return render_template("model_governance.html", active_nav="governance", admin_ok=True)
 
 
 @app.route("/api/template")

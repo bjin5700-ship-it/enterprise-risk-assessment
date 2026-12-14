@@ -873,6 +873,112 @@ const ERM = {
     });
   },
 
+  // v2.11：证据似然比后验面板（真贝叶斯 · 外部证据 → 法律合规参考分）
+  async renderEvidencePosteriorPanel(container, recordId) {
+    if (!container) return;
+    container.innerHTML = `<div class="card" style="padding:16px 20px;">
+      <h3 style="margin:0 0 4px;"><i class="fas fa-balance-scale"></i> 证据似然比后验（外部证据 · 法律与合规）</h3>
+      <div style="font-size:11.5px;color:var(--erm-text-muted,#64748b);margin-bottom:10px;">
+        方法：泊松似然比 × odds-form 贝叶斯（LR<sub>total</sub> 封顶 ±8）· 参考分不自动写回引擎
+      </div>
+      <div id="evPostBody" class="gap-summary">计算中…</div>
+    </div>`;
+    const body = container.querySelector("#evPostBody");
+    try {
+      const resp = await fetch("/api/analysis/evidence-posterior", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ record_id: recordId || "" }),
+      });
+      const j = await resp.json();
+      if (!j.ok) throw new Error(j.error || "计算失败");
+      const p = j.package;
+      const streamRows = (p.streams || []).map(s => `
+        <tr><td>${this.escapeHtml(s.label)}</td>
+        <td class="num">${s.observed ? this.escapeHtml(String(s.count)) : '<span style="color:#94a3b8">未查证</span>'}</td>
+        <td class="num">${this.escapeHtml(String(s.lambda_typical))} / ${this.escapeHtml(String(s.lambda_elevated))}</td>
+        <td class="num"><b>${s.observed ? "×" + this.escapeHtml(String(s.likelihood_ratio)) : "×1（不参与）"}</b></td></tr>`).join("");
+      const dirColor = p.total_likelihood_ratio > 1.2 ? "#b42318" : (p.total_likelihood_ratio < 0.8 ? "#067647" : "#64748b");
+      body.innerHTML = `
+        <div style="display:flex;gap:26px;flex-wrap:wrap;margin:6px 0 12px;">
+          <div><div style="font-size:11px;color:var(--erm-text-muted,#64748b);letter-spacing:.14em;">先验分</div>
+            <div style="font-family:var(--erm-font-serif,serif);font-size:22px;color:var(--erm-ink,#0B1F3A);">${p.prior_score}</div></div>
+          <div><div style="font-size:11px;color:var(--erm-text-muted,#64748b);letter-spacing:.14em;">总似然比</div>
+            <div style="font-family:var(--erm-font-serif,serif);font-size:22px;color:${dirColor};">×${p.total_likelihood_ratio}${p.log_odds_cap_applied ? "（封顶）" : ""}</div></div>
+          <div><div style="font-size:11px;color:var(--erm-text-muted,#64748b);letter-spacing:.14em;">后验参考分</div>
+            <div style="font-family:var(--erm-font-serif,serif);font-size:22px;color:var(--erm-ink,#0B1F3A);"><b>${p.reference_score}</b></div></div>
+          <div style="max-width:280px;padding-top:10px;font-size:12px;color:${dirColor};">${this.escapeHtml(p.direction)} · 证据源：${this.escapeHtml(p.evidence_source || "counts")}</div>
+        </div>
+        <table class="dim-table"><thead><tr><th>证据流</th><th class="num">计数</th><th class="num">λ 典型 / 抬升</th><th class="num">似然比</th></tr></thead><tbody>${streamRows}</tbody></table>
+        <div style="margin-top:8px;font-size:11.5px;color:var(--erm-text-muted,#64748b);line-height:1.6;">
+          ${this.escapeHtml((p.caveats || []).join(" "))}
+        </div>
+        <label style="display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:12.5px;">
+          <input type="checkbox" id="evPostConfirm"> 我已人工复核以上证据与后验，接受参考分写入数据录入表单
+        </label>
+        <button class="btn btn-outline btn-sm" id="evPostApply" type="button" style="margin-left:8px;" disabled>按参考分跳转录入</button>`;
+      const confirm = body.querySelector("#evPostConfirm");
+      const applyBtn = body.querySelector("#evPostApply");
+      confirm.addEventListener("change", () => { applyBtn.disabled = !confirm.checked; });
+      applyBtn.addEventListener("click", () => {
+        // 铁律：不静默改分——带参考分跳到数据录入页，由人工填写后重新评估生效
+        sessionStorage.setItem("erm_evidence_ref", String(p.reference_score));
+        window.location.href = (window.ERM_BASE || "") + "/data-entry?evidence_ref=" + encodeURIComponent(p.reference_score);
+      });
+    } catch (e) {
+      body.innerHTML = `<p class="gap-summary">后验计算不可用：${this.escapeHtml(e.message)}</p>`;
+    }
+  },
+
+  // v2.11：资产负债表传导面板（损失 → 报表 → 比率 → 维度参考漂移）
+  async renderFinancialImpactPanel(container, recordId) {
+    if (!container) return;
+    container.innerHTML = `<div class="card" style="padding:16px 20px;">
+      <h3 style="margin:0 0 4px;"><i class="fas fa-file-invoice-dollar"></i> 损失 → 资产负债表传导</h3>
+      <div style="font-size:11.5px;color:var(--erm-text-muted,#64748b);margin-bottom:10px;">
+        方法：FAIR 年化损失一次性冲减报表（税率 25%）→ 比率前后对照 → 维度参考漂移（静态当期口径）
+      </div>
+      <div id="finImpactBody" class="gap-summary">计算中…</div>
+    </div>`;
+    const body = container.querySelector("#finImpactBody");
+    try {
+      const resp = await fetch("/api/analysis/financial-impact", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ record_id: recordId || "" }),
+      });
+      const j = await resp.json();
+      if (!j.ok) throw new Error(j.error || "传导计算失败");
+      const chainSteps = (j.transmission_chain || []).map(s => `
+        <div style="display:flex;gap:10px;align-items:baseline;padding:3px 0;">
+          <span style="font-family:var(--erm-font-serif,serif);color:var(--erm-gold,#C4A35A);font-size:13px;min-width:18px;">${s.step}</span>
+          <b style="font-size:12.5px;min-width:86px;">${this.escapeHtml(s.name)}</b>
+          <span style="font-size:12.5px;color:var(--erm-text-muted,#64748b);">${this.escapeHtml(s.desc)}</span>
+        </div>`).join("");
+      const ratioRows = (j.ratio_table || []).map(r => {
+        const fmt = v => (v === null || v === undefined) ? "—" : (typeof v === "number" ? v.toFixed(2) : this.escapeHtml(String(v)));
+        const deltaTxt = r.delta === null || r.delta === undefined ? "—" :
+          (r.delta > 0 ? "+" : "") + r.delta.toFixed(2) + (r.worse ? ' <span style="color:#b42318;">▼恶化</span>' : (r.delta === 0 ? "" : ' <span style="color:#067647;">▲改善</span>'));
+        return `<tr><td>${this.escapeHtml(r.ratio)}</td><td class="num">${fmt(r.before)}</td><td class="num"><b>${fmt(r.after)}</b></td><td class="num">${deltaTxt}</td></tr>`;
+      }).join("");
+      const shiftEntries = Object.entries(j.dimension_reference_shifts || {});
+      const shiftHtml = shiftEntries.length
+        ? `<div style="margin-top:10px;"><b style="font-size:12.5px;">维度参考漂移（仅参考 · does_not_score）：</b>` +
+          shiftEntries.map(([d, v]) => `<span class="hero-pill" style="margin:4px 6px 0 0;display:inline-block;padding:4px 10px;">${this.escapeHtml(d)} <b>+${v.toFixed(2)}</b></span>`).join("") + `</div>`
+        : `<p class="gap-summary" style="margin-top:10px;">冲击未触发任何比率恶化（或科目缺失），无维度漂移。</p>`;
+      body.innerHTML = `
+        <div style="display:flex;gap:26px;flex-wrap:wrap;margin:6px 0 10px;">
+          <div><div style="font-size:11px;color:var(--erm-text-muted,#64748b);letter-spacing:.14em;">冲击金额</div>
+            <div style="font-family:var(--erm-font-serif,serif);font-size:22px;color:var(--erm-ink,#0B1F3A);">${this.escapeHtml(String(j.loss_wan))} <span style="font-size:12px;">万元</span></div></div>
+          <div style="max-width:320px;padding-top:10px;font-size:12px;color:var(--erm-text-muted,#64748b);">冲击源：${this.escapeHtml(j.loss_basis || "FAIR 年化损失")}</div>
+        </div>
+        <div style="border-left:2px solid var(--erm-gold,#C4A35A);padding-left:12px;margin:8px 0 12px;">${chainSteps}</div>
+        <table class="dim-table"><thead><tr><th>比率</th><th class="num">冲击前</th><th class="num">冲击后</th><th class="num">变化</th></tr></thead><tbody>${ratioRows}</tbody></table>
+        ${shiftHtml}
+        <div style="margin-top:8px;font-size:11.5px;color:var(--erm-text-muted,#64748b);line-height:1.6;">${this.escapeHtml((j.caveats || []).join(" "))}</div>`;
+    } catch (e) {
+      body.innerHTML = `<p class="gap-summary">传导计算不可用：${this.escapeHtml(e.message)}</p>`;
+    }
+  },
+
   renderIndustryBenchmark(container, bench) {
     if (!container || !bench) return;
     const rows = (bench.benchmarks || []).map(b =>
