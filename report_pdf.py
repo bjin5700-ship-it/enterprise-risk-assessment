@@ -102,7 +102,7 @@ class PDFReportGenerator(BaseReportGenerator):
         ))
         styles.add(ParagraphStyle(
             "Body", fontName=_FONT_NAME, fontSize=10,
-            leading=16, alignment=TA_JUSTIFY, spaceAfter=6,
+            leading=16, alignment=TA_LEFT, spaceAfter=6,
         ))
         styles.add(ParagraphStyle(
             "TableCell", fontName=_FONT_NAME, fontSize=9, leading=13,
@@ -201,10 +201,10 @@ class PDFReportGenerator(BaseReportGenerator):
 
         # ── 一、评估概要 ──
         story.append(self._header_table("一、评估概要"))
-        story.append(Paragraph(_x(
-            f"本报告对 <b>{self.result.company_name}</b> 的风险状况进行全面评估。"
+        story.append(Paragraph(
+            f"本报告对 <b>{_x(self.result.company_name)}</b> 的风险状况进行全面评估。"
             "评估基于企业风险管理信息搜集表所填数据，从财务、负债、行业市场、法律合规、税务、"
-            "公司治理、供应链、技术信息、人力资源、ESG等17个维度进行系统性分析。"),
+            "公司治理、供应链、技术信息、人力资源、ESG等17个维度进行系统性分析。",
             s["Body"],
         ))
         story.append(Spacer(1, 4*mm))
@@ -217,7 +217,7 @@ class PDFReportGenerator(BaseReportGenerator):
             ["关键风险点", f"{len(key_risks)} 项待处理"],
         ]
         summary_table = Table(
-            [[Paragraph(_x(f"<b>{r[0]}</b>"), s["TableCell"]),
+            [[Paragraph(f"<b>{_x(r[0])}</b>", s["TableCell"]),
               Paragraph(_x(r[1]), s["TableCell"])] for r in summary_data],
             colWidths=[50*mm, 50*mm],
         )
@@ -290,8 +290,8 @@ class PDFReportGenerator(BaseReportGenerator):
             color = self._risk_color(dim.level.value)
             dim_title = f"<font color='{color.hexval()}'>{dim.name}</font>"
             dim_header = Table(
-                [[Paragraph(_x(
-                    f"<b>{dim.name}</b>　评分：{dim.score:.2f}　等级：{dim.level.value}"),
+                [[Paragraph(
+                    f"<b>{_x(dim.name)}</b>　评分：{dim.score:.2f}　等级：{_x(dim.level.value)}",
                     ParagraphStyle("DimHeader", fontName=_FONT_NAME_BOLD, fontSize=11,
                                    textColor=color, spaceBefore=6, spaceAfter=4),
                 )]],
@@ -316,8 +316,8 @@ class PDFReportGenerator(BaseReportGenerator):
             if dim.key_risks:
                 story.append(Spacer(1, 2*mm))
                 risk_text = "；".join(dim.key_risks)
-                story.append(Paragraph(_x(
-                    f"<b>关键风险：</b>{risk_text}"),
+                story.append(Paragraph(
+                    f"<b>关键风险：</b>{_x(risk_text)}",
                     ParagraphStyle("KeyRisk", fontName=_FONT_NAME, fontSize=10,
                                    textColor=self.RED, spaceAfter=6),
                 ))
@@ -370,7 +370,7 @@ class PDFReportGenerator(BaseReportGenerator):
                     ))
                 pb = deep.get("industry_playbook")
                 if pb and pb.get("tailored_note"):
-                    story.append(Paragraph(_x(f"<b>行业路径：</b>{pb['tailored_note']}"), s["Body"]))
+                    story.append(Paragraph(f"<b>行业路径：</b>{_x(pb['tailored_note'])}", s["Body"]))
                 story.append(PageBreak())
         except Exception:
             pass
@@ -452,7 +452,7 @@ class PDFReportGenerator(BaseReportGenerator):
             if not items:
                 continue
 
-            story.append(Paragraph(_x(f"<b>{sheet_name}</b>"), s["H2"]))
+            story.append(Paragraph(f"<b>{_x(sheet_name)}</b>", s["H2"]))
             appendix_headers = ["字段", "填写内容"]
             appendix_rows = [(str(k), str(v)) for k, v in items]
             appendix_table = self._make_table(
