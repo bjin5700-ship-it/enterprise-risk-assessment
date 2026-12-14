@@ -210,7 +210,9 @@ const ERM = {
 
   renderDimTable(tbody, dimensions) {
     tbody.innerHTML = "";
-    dimensions.forEach(dim => {
+    // 档案快照为 dict（维度名→对象），实时评估为数组——双形态兼容
+    const list = Array.isArray(dimensions) ? dimensions : Object.values(dimensions || {});
+    list.forEach(dim => {
       const tr = document.createElement("tr");
       const pct = (dim.score / 4 * 100).toFixed(0);
       tr.innerHTML = `
@@ -874,7 +876,7 @@ const ERM = {
   },
 
   // v2.11：证据似然比后验面板（真贝叶斯 · 外部证据 → 法律合规参考分）
-  async renderEvidencePosteriorPanel(container, recordId) {
+  async renderEvidencePosteriorPanel(container, recordId, formData) {
     if (!container) return;
     container.innerHTML = `<div class="card" style="padding:16px 20px;">
       <h3 style="margin:0 0 4px;"><i class="fas fa-balance-scale"></i> 证据似然比后验（外部证据 · 法律与合规）</h3>
@@ -887,7 +889,7 @@ const ERM = {
     try {
       const resp = await fetch("/api/analysis/evidence-posterior", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ record_id: recordId || "" }),
+        body: JSON.stringify({ record_id: recordId || "", form_data: formData || {} }),
       });
       const j = await resp.json();
       if (!j.ok) throw new Error(j.error || "计算失败");
@@ -930,7 +932,7 @@ const ERM = {
   },
 
   // v2.11：资产负债表传导面板（损失 → 报表 → 比率 → 维度参考漂移）
-  async renderFinancialImpactPanel(container, recordId) {
+  async renderFinancialImpactPanel(container, recordId, formData) {
     if (!container) return;
     container.innerHTML = `<div class="card" style="padding:16px 20px;">
       <h3 style="margin:0 0 4px;"><i class="fas fa-file-invoice-dollar"></i> 损失 → 资产负债表传导</h3>
@@ -943,7 +945,7 @@ const ERM = {
     try {
       const resp = await fetch("/api/analysis/financial-impact", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ record_id: recordId || "" }),
+        body: JSON.stringify({ record_id: recordId || "", form_data: formData || {} }),
       });
       const j = await resp.json();
       if (!j.ok) throw new Error(j.error || "传导计算失败");

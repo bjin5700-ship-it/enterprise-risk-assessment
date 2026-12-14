@@ -200,7 +200,7 @@ async function loadDashboard() {
     try {
       result = await ERM.loadDemoArchive("demo-full");
       if (!result) throw new Error("演示档案不可用");
-      ERM.setAssessment(result);
+      ERM.setAssessment(result, "demo-full");
       noticeText.innerHTML = '演示模式：全字段填充演示评估（DEMO 档案）· <a href="{{ erm_base }}/data-entry">录入真实数据</a> 后自动切换';
     } catch (e) {
       try {
@@ -299,9 +299,10 @@ function render(result) {
   ERM.renderKriDashboard(document.getElementById("kriDashboard"), analytics.kri_dashboard);
   ERM.renderScenarioAnalysis(document.getElementById("scenarioAnalysisTcfdPanel"), analytics.scenario_analysis);
   // v2.11：证据似然比后验 + 资产负债表传导（量化分析区，按 record 异步计算）
-  const ridNow = ERM.getAssessmentId() || result.history_id || "";
-  ERM.renderEvidencePosteriorPanel(document.getElementById("evidencePosteriorPanel"), ridNow);
-  ERM.renderFinancialImpactPanel(document.getElementById("finImpactPanel"), ridNow);
+  const ridNow = ERM.getAssessmentId() || result.history_id || result.id || "";
+  const rawForm = result.all_raw_data || {};
+  ERM.renderEvidencePosteriorPanel(document.getElementById("evidencePosteriorPanel"), ridNow, rawForm);
+  ERM.renderFinancialImpactPanel(document.getElementById("finImpactPanel"), ridNow, rawForm);
 
   const deep = result.deep_analysis || analytics.deep_analysis || {};
   const bayes = result.bayesian_update || analytics.bayesian_update;

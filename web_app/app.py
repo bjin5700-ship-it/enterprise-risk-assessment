@@ -957,6 +957,15 @@ def api_evidence_posterior():
             if prior_score is None:
                 return jsonify({"ok": False, "error": "counts 模式需提供 prior_score 或可推先验的表单"}), 400
             out = compute_evidence_posterior(counts, float(prior_score), industry, float(window_years))
+        elif form:
+            # 只有表单（无证据包、无实时查询授权）：表单推先验，证据一律按未查证
+            result = run_assessment_from_form(form)
+            prior_score = next((float(d.score) for d in result.dimensions.values()
+                                if d.name == "法律与合规风险"), 2.5)
+            out = compute_evidence_posterior(
+                {"lawsuit": None, "dishonest": None, "penalty": None},
+                float(prior_score), industry, float(window_years))
+            evidence_source = "unavailable"
         else:
             return jsonify({"ok": False, "error": "需提供 counts / evidence / uscc / company / record_id 之一"}), 400
 

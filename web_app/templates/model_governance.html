@@ -157,13 +157,19 @@ async function loadGovernance() {
     const prov = (v.parameter_provenance || []).map(p => `
       <tr><td>${ERM.escapeHtml(p.dimension || p.dim || "")}</td><td class="num">${ERM.escapeHtml(String(p.weight ?? ""))}</td>
       <td style="font-size:12px;">${ERM.escapeHtml(p.source || p.provenance || "")}</td></tr>`).join("");
-    const sens = (v.sensitivity || []).map(s => `
-      <tr><td>${ERM.escapeHtml(s.dimension || s.dim || "")}</td><td class="num">±${ERM.escapeHtml(String(s.shift_pct ?? s.pct ?? "20"))}%</td>
-      <td class="num">${ERM.escapeHtml(String(s.overall_delta ?? s.delta ?? ""))}</td><td>${ERM.escapeHtml(s.note || "")}</td></tr>`).join("");
+    // v.sensitivity 为对象：{perturbation, representative_input, base_overall, max_overall_shift_by_dim{...}, conclusion}
+    const s = v.sensitivity || {};
+    const shifts = s.max_overall_shift_by_dim || {};
+    const sens = Object.entries(shifts).map(([dim, delta]) => `
+      <tr><td>${ERM.escapeHtml(dim)}</td><td class="num">${ERM.escapeHtml(String(s.perturbation || "±20%"))}</td>
+      <td class="num">${ERM.escapeHtml(String(delta))}</td>
+      <td style="font-size:12px;color:var(--erm-text-muted,#64748b);">基准综合分 ${ERM.escapeHtml(String(s.base_overall ?? "—"))} 下的最大漂移</td></tr>`).join("");
     document.getElementById("validationPanel").innerHTML = `
       <p class="gap-summary" style="margin-top:0;">${ERM.escapeHtml(v.conclusion || "")}</p>
       ${prov ? `<table class="dim-table"><thead><tr><th>维度</th><th class="num">权重</th><th>来源</th></tr></thead><tbody>${prov}</tbody></table>` : ""}
       ${sens ? `<table class="dim-table" style="margin-top:12px;"><thead><tr><th>维度</th><th class="num">扰动</th><th class="num">综合分变化</th><th>说明</th></tr></thead><tbody>${sens}</tbody></table>` : ""}
+      ${(v.sensitivity && v.sensitivity.conclusion) ? `<div style="margin-top:8px;font-size:12.5px;color:var(--erm-text-muted,#64748b);">敏感性结论：${ERM.escapeHtml(v.sensitivity.conclusion)}</div>` : ""}
+      ${(v.sensitivity && v.sensitivity.representative_input) ? `<div style="margin-top:4px;font-size:12px;color:var(--erm-text-muted,#64748b);">代表性输入：${ERM.escapeHtml(v.sensitivity.representative_input)}</div>` : ""}
       <details style="margin-top:10px;"><summary style="font-size:12.5px;cursor:pointer;">已知局限（${(v.known_limitations || []).length}）</summary>
       <ul style="font-size:12.5px;line-height:1.8;color:var(--erm-text-muted,#64748b);">${(v.known_limitations || []).map(x => `<li>${ERM.escapeHtml(x)}</li>`).join("")}</ul></details>`;
   } catch (e) {
