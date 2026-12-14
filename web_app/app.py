@@ -914,8 +914,8 @@ def api_evidence_posterior():
                 if ev_list:
                     evidence = ev_list
                     counts = None
-            if not company:
-                company = str((form.get("企业基本信息") or {}).get("企业名称") or "")
+            # 档案模式绝不隐式发起实时外部查询（烧配额且不稳定）：
+            # 只用档案归档证据包；缺席 → 未查证。实时查询仅限显式传 uscc/company。
             if not industry:
                 industry = str((form.get("企业基本信息") or {}).get("所属行业") or "")
 
